@@ -1,0 +1,248 @@
+/* RecallTech — Premium Device Details
+   Visual-only: works with the existing App.jsx, DevicePhoto,
+   MoveDevice, and MovementHistory components.
+   Import AFTER RecallTechPolish.css and other base styles. */
+
+.app .details-panel {
+  --detail-ink: #152c50;
+  --detail-muted: #637b9e;
+  --detail-border: #e2eaf5;
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  column-gap: 32px;
+  row-gap: 10px;
+  padding: clamp(22px, 3vw, 38px);
+  margin-top: 26px;
+  border: 1px solid #e2eaf5;
+  border-radius: 26px;
+  background: linear-gradient(155deg, #fff 0%, #fff 67%, #f9fbff 100%);
+  box-shadow: 0 18px 44px rgba(29, 64, 126, .09), 0 4px 12px rgba(29, 64, 126, .035);
+  color: var(--detail-ink);
+  min-width: 0;
+}
+
+.app .details-panel > .details-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 20px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--detail-border);
+}
+
+.app .details-panel > .details-heading h2 {
+  margin: 0;
+  color: #132c52;
+  font-size: clamp(22px, 2.3vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.app .details-panel .close-button {
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 1px solid #dce5f3;
+  border-radius: 12px;
+  background: #f7faff;
+  color: #3a5780;
+  font-weight: 650;
+  transition: background .18s ease, transform .18s ease;
+}
+
+.app .details-panel .close-button:hover {
+  background: #e9f1ff;
+  transform: translateY(-1px);
+}
+
+/* Product photograph + product name are laid out beside one another
+   using the EXISTING DOM order, without changing React code. */
+.app .details-panel > .rt-device-photo.large {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  width: 100%;
+  height: 265px;
+  max-width: 260px;
+  border: 1px solid #dde8f6;
+  border-radius: 22px;
+  background: radial-gradient(circle at 35% 25%, #fff 10%, #eef5ff 80%);
+  box-shadow: 0 16px 32px rgba(37, 87, 167, .10), inset 0 1px 0 #fff;
+}
+
+.app .details-panel > .rt-device-photo.large img {
+  padding: 18px;
+  transition: transform .28s ease;
+}
+
+.app .details-panel > .rt-device-photo.large:hover img {
+  transform: scale(1.045);
+}
+
+.app .details-panel > .rt-device-photo.large + h3 {
+  grid-column: 2;
+  align-self: end;
+  margin: 0;
+  color: #122f5c;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -.045em;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.app .details-panel > .rt-device-photo.large + h3 + p {
+  grid-column: 2;
+  align-self: start;
+  margin: 4px 0 0;
+  color: #6680a3;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Device specifications */
+.app .details-panel > .details-grid {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 28px 0 8px;
+  padding: 20px;
+  border: 1px solid #e6edf8;
+  border-radius: 20px;
+  background: #f5f8fe;
+}
+
+.app .details-panel > .details-grid p {
+  margin: 0;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #e8eef8;
+  border-radius: 12px;
+  background: #fff;
+  color: #294264;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.app .details-panel > .details-grid p strong {
+  color: #193e75;
+  font-weight: 750;
+}
+
+/* Every section after specifications spans the full content width. */
+.app .details-panel > .move-device,
+.app .details-panel > .movement-history,
+.app .details-panel > h3,
+.app .details-panel > .sale-history,
+.app .details-panel > p,
+.app .details-panel > div:not(.details-heading):not(.rt-device-photo):not(.details-grid) {
+  grid-column: 1 / -1;
+}
+
+.app .details-panel > .move-device,
+.app .details-panel > .movement-history {
+  margin-top: 18px;
+  padding-top: 26px;
+  border-top: 1px solid var(--detail-border);
+}
+
+.app .details-panel > .move-device h3,
+.app .details-panel > .movement-history h3,
+.app .details-panel > h3 {
+  color: #18365f;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+
+.app .details-panel .move-device form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.app .details-panel .move-device select {
+  min-width: 220px;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.app .details-panel .move-device button[type="submit"] {
+  min-height: 48px;
+  padding: 12px 23px;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #1d57c8, #3383ed);
+  box-shadow: 0 8px 18px rgba(33, 95, 211, .16);
+}
+
+.app .details-panel .move-device button[type="submit"]:disabled {
+  background: #e0e7f1;
+  box-shadow: none;
+}
+
+/* Timeline-style movement and sales entries */
+.app .details-panel .movement-history .sale-history,
+.app .details-panel > .sale-history {
+  position: relative;
+  padding: 20px 20px 20px 24px;
+  margin: 12px 0;
+  border: 1px solid #e0e9f7;
+  border-left: 4px solid #3a83e7;
+  border-radius: 15px;
+  background: linear-gradient(115deg, #f8fbff, #f0f6ff);
+  box-shadow: 0 7px 17px rgba(34, 76, 136, .04);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.app .details-panel .movement-history .sale-history:hover,
+.app .details-panel > .sale-history:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 11px 22px rgba(34, 76, 136, .09);
+}
+
+.app .details-panel .movement-history .sale-history p:first-child {
+  margin-top: 0;
+  color: #153763;
+  font-size: 15px;
+}
+
+.app .details-panel .movement-history .sale-history p:last-child {
+  color: #6d83a4;
+}
+
+@media (max-width: 740px) {
+  .app .details-panel {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+  .app .details-panel > .details-heading,
+  .app .details-panel > .rt-device-photo.large,
+  .app .details-panel > .rt-device-photo.large + h3,
+  .app .details-panel > .rt-device-photo.large + h3 + p,
+  .app .details-panel > .details-grid {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .app .details-panel > .rt-device-photo.large {
+    justify-self: center;
+    width: min(100%, 260px);
+    height: 245px;
+  }
+  .app .details-panel > .rt-device-photo.large + h3 { align-self: auto; font-size: 26px; }
+  .app .details-panel > .details-grid { grid-template-columns: 1fr; padding: 12px; margin-top: 12px; }
+  .app .details-panel .move-device select,
+  .app .details-panel .move-device button[type="submit"] { width: 100%; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .details-panel *,
+  .app .details-panel *::before,
+  .app .details-panel *::after { transition: none !important; }
+}

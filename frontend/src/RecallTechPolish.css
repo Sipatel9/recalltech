@@ -1,0 +1,392 @@
+/* RecallTech UI refresh — visual changes only.
+   Import this AFTER App.css in frontend/src/App.jsx. */
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  color: #17263d;
+  background: #f6f8fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { margin: 0; min-width: 320px; }
+#root { width: 100%; max-width: none; margin: 0; padding: 0; text-align: left; }
+
+.app {
+  min-height: 100vh;
+  background: #f6f8fc;
+  color: #17263d;
+}
+
+.app button, .app input, .app select { font: inherit; }
+
+/* Top bar + navigation */
+.app .header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 22px max(24px, calc((100vw - 1160px) / 2));
+  background: #ffffff;
+  border-bottom: 1px solid #e7ecf3;
+}
+.app .logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  background: linear-gradient(145deg, #265ed3, #1c9bb7);
+  border-radius: 15px;
+  color: white;
+  font-size: 25px;
+  font-weight: 800;
+  box-shadow: 0 6px 15px rgba(28, 100, 196, .17);
+}
+.app .header h1 { margin: 0; font-size: 22px; letter-spacing: -.5px; line-height: 1.2; }
+.app .header p { margin: 5px 0 0; color: #738198; font-size: 13px; }
+
+.app .rt-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 1160px;
+  margin: 20px auto 0;
+  padding: 0 24px;
+  background: transparent;
+  border: 0;
+}
+.app .rt-nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #58677e;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.app .rt-nav-button:hover { background: #eaf0fa; color: #24466e; }
+.app .rt-nav-button.active {
+  background: #e8f0ff;
+  border-color: #cfdefb;
+  color: #1a56b8;
+}
+
+/* Page sections */
+.app .main { width: min(100% - 48px, 1112px); margin: 26px auto 70px; padding: 0; }
+.app .welcome { margin: 0 0 24px; padding: 0; background: transparent; }
+.app .welcome h2 { margin: 0 0 7px; color: #17263d; font-size: clamp(24px, 3.5vw, 32px); font-weight: 760; letter-spacing: -.8px; }
+.app .welcome p { margin: 0; color: #697991; font-size: 15px; line-height: 1.6; }
+.app .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 26px; }
+.app .stat-card, .app .inventory-panel, .app .details-panel,
+.app .rt-quick-actions {
+  background: #ffffff;
+  border: 1px solid #e5ebf3;
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgba(31, 52, 87, .045);
+}
+.app .stat-card { display: flex; flex-direction: column; gap: 14px; padding: 23px 25px; }
+.app .stat-card span { color: #6e7d93; font-size: 14px; font-weight: 560; }
+.app .stat-card strong { color: #17263d; font-size: 34px; font-weight: 790; line-height: 1; letter-spacing: -1px; }
+.app .rt-quick-actions, .app .inventory-panel, .app .details-panel { padding: 27px; margin-top: 22px; }
+.app .rt-quick-actions h3, .app .inventory-panel h3,
+.app .details-panel h2 { margin-top: 0; color: #1a2c47; }
+.app .rt-quick-actions > p { color: #74839a; margin-top: -3px; }
+.app .rt-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.app .rt-action-grid button {
+  min-height: 80px;
+  padding: 18px;
+  border: 1px solid #dce7f6;
+  border-radius: 14px;
+  background: #f7faff;
+  color: #20518c;
+  text-align: left;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+.app .rt-action-grid button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(32, 81, 140, .09); }
+
+/* Inventory table */
+.app .inventory-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 20px; }
+.app .inventory-heading h3 { margin: 0; font-size: 19px; }
+.app .inventory-heading span { color: #75839a; font-size: 13px; }
+.app .search-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 19px;
+  padding: 13px 15px;
+  border: 1px solid #dbe3ee;
+  border-radius: 11px;
+  background: #fbfcff;
+  color: #17263d;
+  outline: none;
+}
+.app .search-input:focus, .app .move-device select:focus {
+  border-color: #4f88e8;
+  box-shadow: 0 0 0 3px rgba(79, 136, 232, .14);
+}
+.app .table-scroll { width: 100%; overflow-x: auto; }
+.app .device-table { width: 100%; border-collapse: collapse; min-width: 620px; }
+.app .device-table th {
+  padding: 15px 13px;
+  background: #f5f8fd;
+  border-bottom: 1px solid #e7edf5;
+  color: #6d7b91;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 760;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.app .device-table td { padding: 18px 13px; border-bottom: 1px solid #edf1f6; vertical-align: middle; font-size: 14px; }
+.app .device-table tbody tr:hover { background: #f9fbff; }
+.app .device-table tbody tr:last-child td { border-bottom: 0; }
+.app .device-table small { display: block; margin-top: 5px; color: #8a97aa; }
+.app .device-link { padding: 0; border: 0; background: transparent; color: #205eb3; font-weight: 730; text-align: left; cursor: pointer; }
+.app .device-link:hover { text-decoration: underline; }
+.app .status { display: inline-block; padding: 6px 10px; border-radius: 100px; background: #edf1f6; color: #5a6777; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.app .status.in_stock { background: #e8f8ef; color: #167247; }
+.app .status.sold { background: #f0f1f5; color: #616d7e; }
+.app .status.reserved { background: #fff4de; color: #9a650b; }
+
+/* Device details, movement form and history */
+.app .details-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 12px; }
+.app .details-panel h3 { color: #243752; }
+.app .details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 1px; margin: 22px 0; padding: 18px 22px; border-radius: 12px; background: #f7f9fd; }
+.app .details-grid p { margin: 8px 0; line-height: 1.5; font-size: 14px; }
+.app .close-button { border: 1px solid #dce4ee; background: white; color: #576a82; padding: 9px 14px; border-radius: 10px; cursor: pointer; }
+.app .close-button:hover { background: #f6f8fc; }
+.app .move-device, .app .movement-history { margin-top: 25px; padding-top: 23px; border-top: 1px solid #e8edf4; }
+.app .move-device h3, .app .movement-history h3 { margin: 0 0 14px; font-size: 19px; font-weight: 750; }
+.app .move-device > p { color: #6b7c91; font-size: 14px; margin: 0 0 18px; }
+.app .move-device > p strong { color: #1d3554; }
+.app .move-device form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.app .move-device label { width: 100%; margin-bottom: -3px; color: #455b77; font-size: 13px; font-weight: 700; }
+.app .move-device select {
+  width: min(100%, 320px);
+  min-height: 45px;
+  padding: 10px 14px;
+  border: 1px solid #d9e2ee;
+  border-radius: 11px;
+  background: white;
+  color: #1c2d46;
+  outline: none;
+}
+.app .move-device button[type="submit"] {
+  min-height: 45px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 11px;
+  background: #2563d9;
+  color: white;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background .15s, transform .15s;
+}
+.app .move-device button[type="submit"]:not(:disabled):hover { background: #194fb6; transform: translateY(-1px); }
+.app .move-device button[type="submit"]:disabled { background: #e2e8f1; color: #8995a7; cursor: not-allowed; }
+.app .movement-history .sale-history, .app .details-panel .sale-history {
+  margin: 12px 0;
+  padding: 17px 19px;
+  border: 1px solid #e7edf5;
+  border-radius: 12px;
+  background: #f8faff;
+  box-shadow: none;
+}
+.app .movement-history .sale-history { border-left: 3px solid #4785e7; }
+.app .movement-history .sale-history p:first-child { color: #253a58; font-size: 14px; }
+.app .movement-history .sale-history p:last-child { color: #7b899d; font-size: 13px; margin-bottom: 0; }
+.app .error { color: #af293d; }
+.app button:focus-visible, .app .device-link:focus-visible {
+  outline: 3px solid rgba(48, 113, 217, .35);
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .app .header { padding: 18px 19px; }
+  .app .rt-navigation { margin-top: 13px; padding: 0 15px; gap: 5px; }
+  .app .rt-nav-button { padding: 10px 11px; font-size: 12px; }
+  .app .main { width: calc(100% - 30px); margin-top: 23px; }
+  .app .stats { gap: 9px; }
+  .app .stat-card { padding: 16px 13px; border-radius: 14px; }
+  .app .stat-card strong { font-size: 26px; }
+  .app .stat-card span { font-size: 12px; }
+  .app .rt-action-grid { grid-template-columns: 1fr; }
+  .app .rt-action-grid button { min-height: 55px; }
+  .app .rt-quick-actions, .app .inventory-panel, .app .details-panel { padding: 18px; }
+  .app .details-grid { grid-template-columns: 1fr; padding: 15px; }
+  .app .move-device form { align-items: stretch; }
+  .app .move-device select, .app .move-device button[type="submit"] { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *, .app *::before, .app *::after { transition: none !important; }
+}
+
+/* Premium device photographs */
+
+.rt-device-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid #e3eaf4;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #ffffff, #edf3fb);
+  box-shadow: 0 8px 24px rgba(25, 55, 100, 0.09);
+}
+
+.rt-device-photo.large {
+  width: 230px;
+  height: 230px;
+}
+
+.rt-device-photo.small {
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+}
+
+.rt-device-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
+  box-sizing: border-box;
+  transition: transform 0.3s ease;
+}
+
+.rt-device-photo:hover img {
+  transform: scale(1.06);
+}
+
+.rt-photo-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #78869b;
+  font-size: 12px;
+}
+
+.rt-photo-placeholder span {
+  font-size: 35px;
+}
+
+.rt-device-photo.small .rt-photo-placeholder span {
+  font-size: 23px;
+}
+
+.rt-device-photo.small .rt-photo-placeholder small {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .rt-device-photo.large {
+    width: 180px;
+    height: 180px;
+  }
+}
+
+/* Device photos in Inventory */
+
+.rt-inventory-product {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 200px;
+}
+
+.rt-inventory-product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rt-inventory-product-info small {
+  color: #71809a;
+  font-size: 13px;
+}
+
+.rt-inventory-product .rt-device-photo {
+  transition: transform 0.25s ease,
+              box-shadow 0.25s ease;
+}
+
+.rt-inventory-product:hover .rt-device-photo {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 25px rgba(20, 60, 120, 0.15);
+}
+
+/* Dynamic product categories */
+
+.rt-category-creator {
+  margin: 12px 0 24px;
+}
+
+.rt-add-category-button {
+  padding: 11px 16px;
+  border: 1px solid #c9dcf8;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #225cc2;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rt-add-category-button:hover {
+  background: #dfeaff;
+}
+
+.rt-category-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 15px;
+  padding: 20px;
+  border: 1px solid #dce6f4;
+  border-radius: 16px;
+  background: linear-gradient(
+    145deg, #ffffff, #f3f7ff
+  );
+}
+
+.rt-category-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border: 1px solid #ccd9eb;
+  border-radius: 10px;
+}
+
+.rt-category-form button {
+  align-self: flex-start;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #2563d9;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rt-category-form button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.rt-category-success {
+  color: #167247;
+  font-weight: 600;
+}

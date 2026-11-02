@@ -1,0 +1,59 @@
+/* Add-on styles. Keeps the premium VoiceAssistantPremium.css unchanged. */
+.rt-ai .rt-invoice-confirm {
+  margin: 14px 0 9px;
+  padding: 16px;
+  border: 1px solid #cbdcf7;
+  border-radius: 15px;
+  background: #f8fbff;
+  display: grid;
+  gap: 10px;
+}
+.rt-ai .rt-invoice-confirm__label {
+  color: #2d63b8;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+.rt-ai .rt-invoice-confirm > div:not(.rt-invoice-confirm__actions):not(.rt-invoice-confirm__label) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+}
+.rt-ai .rt-invoice-confirm > div > span { color: #6f829c; }
+.rt-ai .rt-invoice-confirm > div > strong { text-align: right; overflow-wrap: anywhere; color: #183758; }
+.rt-ai .rt-invoice-confirm > small { color: #a45325; font-weight: 650; }
+.rt-ai .rt-invoice-confirm__actions { display: flex; gap: 9px; flex-wrap: wrap; }
+.rt-ai .rt-invoice-confirm__actions button,
+.rt-ai .rt-invoice-choice,
+.rt-ai .rt-invoice-download {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+  border: 1px solid #cfdef5;
+  padding: 9px 13px;
+  color: #1f4d98;
+  background: white;
+  text-decoration: none;
+}
+.rt-ai .rt-invoice-confirm__actions button:first-child,
+.rt-ai .rt-invoice-download {
+  background: #2866d6;
+  border-color: #2866d6;
+  color: white;
+  font-weight: 730;
+}
+.rt-ai .rt-invoice-confirm__actions button:disabled,
+.rt-ai .rt-invoice-choice:disabled { opacity: .55; cursor: not-allowed; }
+.rt-ai .rt-invoice-download { display: inline-flex; margin-top: 12px; align-items: center; }
+.rt-ai .rt-invoice-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; margin-top: 14px; }
+.rt-ai .rt-invoice-choice { display: grid; gap: 5px; text-align: left; }
+.rt-ai .rt-invoice-choice span { font-size: 13px; }
+.rt-ai .rt-invoice-choice small { color: #70839c; font-size: 11px; }
+.rt-ai .rt-invoice-choice:hover,
+.rt-ai .rt-invoice-confirm__actions button:hover { filter: brightness(.96); }
+.rt-ai .rt-invoice-download:hover { background: #1d51b1; }
+.rt-ai .rt-invoice-confirm button:focus-visible,
+.rt-ai .rt-invoice-choice:focus-visible,
+.rt-ai .rt-invoice-download:focus-visible { outline: 3px solid #80acfa; outline-offset: 3px; }

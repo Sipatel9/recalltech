@@ -1,0 +1,39 @@
+/* Scoped: does not alter the existing premium Record Sale styling. */
+.rsih { margin-top: 25px; padding: 26px; border: 1px solid #e1e9f5; border-radius: 23px; background: #fff; color: #193252; box-shadow: 0 10px 29px rgba(23,62,122,.055); }
+.rsih * { box-sizing: border-box; }
+.rsih button { cursor: pointer; font: inherit; }
+.rsih button:focus-visible, .rsih a:focus-visible { outline: 3px solid #92b4fb; outline-offset: 3px; }
+.rsih-heading { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+.rsih-eyebrow { color: #286ad4; font-size: 10px; letter-spacing: .14em; font-weight: 850; }
+.rsih-heading h3 { margin: 7px 0; font-size: 22px; font-weight: 800; }
+.rsih-heading p { margin: 0; color: #73869e; font-size: 13px; line-height: 1.6; }
+.rsih-refresh { border: 1px solid #d9e5f5; border-radius: 12px; padding: 10px 14px; background: #f6f9ff; color: #1c56ad; font-weight: 750; white-space: nowrap; }
+.rsih-refresh:disabled { opacity: .6; cursor: default; }
+.rsih-banner { margin-top: 18px; background: #eef6ff; border: 1px solid #d8e8ff; color: #365f93; border-radius: 12px; padding: 13px 15px; font-size: 12px; line-height: 1.5; }
+.rsih-error { margin-top: 16px; padding: 12px; border-radius: 11px; color: #a0253c; background: #fff0f2; }
+.rsih-state { padding: 22px 5px 4px; margin: 0; color: #77889d; font-size: 13px; }
+.rsih-list { display: grid; gap: 11px; margin-top: 17px; }
+.rsih-sale { padding: 17px 18px; border: 1px solid #e6eef8; border-radius: 16px; background: #fbfcff; display: flex; align-items: center; justify-content: space-between; gap: 17px; }
+.rsih-sale-title { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
+.rsih-sale-title strong { font-size: 15px; }
+.rsih-demo-pill { color: #1e5caa; background: #e9f2ff; border-radius: 30px; padding: 4px 8px; font-size: 10px; font-weight: 800; }
+.rsih-device-names { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.rsih-sale-info p { color: #74869d; font-size: 12px; margin: 6px 0 0; line-height: 1.5; }
+.rsih-sale-actions { display: flex; align-items: end; gap: 12px; flex-direction: column; flex-shrink: 0; }
+.rsih-sale-actions strong { font-size: 18px; font-weight: 850; }
+.rsih-review { background: #2460d4; color: #fff; padding: 10px 13px; border: 0; border-radius: 11px; font-size: 12px !important; font-weight: 750 !important; }
+.rsih-review:hover, .rsih-download:hover { filter: brightness(1.06); }
+.rsih-overlay { position: fixed; inset: 0; background: rgba(13,31,58,.58); display: grid; place-items: center; padding: 16px; z-index: 9999; }
+.rsih-modal { background: #fff; width: min(100%, 520px); max-height: 90vh; overflow: auto; border-radius: 22px; padding: 27px; box-shadow: 0 28px 80px rgba(5,24,57,.27); }
+.rsih-modal-top { display: flex; justify-content: space-between; align-items: start; gap: 14px; }
+.rsih-modal-top h3 { font-size: 21px; margin: 6px 0 0; }
+.rsih-close { width: 34px; height: 34px; border: 1px solid #e0e7f2; border-radius: 10px; background: #fff; color: #667b99; font-size: 23px !important; }
+.rsih-details { margin: 19px 0; border-top: 1px solid #e7edf7; }
+.rsih-details > div { display: flex; justify-content: space-between; align-items: start; gap: 22px; border-bottom: 1px solid #e7edf7; padding: 13px 0; }
+.rsih-details dt { color: #74869d; font-size: 13px; flex-shrink: 0; }
+.rsih-details dd { margin: 0; text-align: right; font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+.rsih-warning { color: #8c571b; background: #fff6e8; border-radius: 12px; font-size: 12px; line-height: 1.55; padding: 12px; }
+.rsih-download { display: block; text-decoration: none; width: 100%; text-align: center; border: 0; border-radius: 12px; padding: 13px 12px; color: #fff; background: #2460d4; font-size: 14px; font-weight: 800; }
+.rsih-cancel { display: block; background: transparent; border: 0; color: #607895; text-align: center; padding: 12px; margin: 8px auto 0; font-size: 13px; }
+@media(max-width: 640px) { .rsih { padding: 18px; border-radius: 18px; } .rsih-heading { flex-direction: column; } .rsih-refresh { align-self: start; } .rsih-sale { align-items: start; flex-direction: column; } .rsih-sale-actions { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; } .rsih-modal { padding: 20px; } }
+@media(prefers-reduced-motion: reduce) { .rsih * { transition: none !important; } }

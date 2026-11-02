@@ -1,0 +1,36 @@
+.rt-login-page { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:clamp(16px,4vw,48px); background:linear-gradient(135deg,#f0f5fd,#f8fbff 58%,#eaf2ff); color:#183253; font-family:inherit; }
+.rt-login-page * { box-sizing:border-box; }
+.rt-login-shell { width:min(1040px,100%); display:grid; grid-template-columns:1.05fr .95fr; min-height:590px; border:1px solid #dde8f6; border-radius:28px; overflow:hidden; background:#fff; box-shadow:0 30px 85px rgba(26,65,126,.13); }
+.rt-login-brand { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; gap:45px; padding:44px; overflow:hidden; color:white; background:linear-gradient(130deg,#132952,#1e51a0 58%,#3d84e8); }
+.rt-login-brand::before { content:""; position:absolute; z-index:-1; inset:0; background:radial-gradient(circle at 90% 25%,rgba(181,222,255,.24),transparent 40%); }
+.rt-login-mark { width:59px; height:59px; display:grid; place-items:center; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.28); border-radius:17px; font-size:35px; font-weight:850; box-shadow:0 12px 25px rgba(0,22,63,.13); }
+.rt-login-brand-copy { position:relative; z-index:1; }
+.rt-login-eyebrow { color:#c8e3ff; font-size:10px; letter-spacing:.18em; font-weight:800; }
+.rt-login-brand h1 { font-size:clamp(30px,3vw,42px); line-height:1.13; letter-spacing:-.04em; font-weight:800; margin:18px 0 18px; }
+.rt-login-brand h1 span { color:#badfff; }
+.rt-login-brand-copy p { max-width:350px; color:#dcecff; font-size:14px; line-height:1.75; }
+.rt-login-brand-footer { color:#c8dffa; font-size:12px; z-index:1; }
+.rt-login-orbit { position:absolute; z-index:-1; border:1px solid rgba(255,255,255,.16); border-radius:50%; pointer-events:none; }
+.rt-login-orbit-one { width:430px; height:430px; right:-250px; top:45px; }
+.rt-login-orbit-two { width:300px; height:300px; right:-140px; top:108px; }
+.rt-login-form-panel { display:grid; align-items:center; padding:clamp(27px,5vw,68px); }
+.rt-login-form-wrap { width:100%; }
+.rt-login-welcome { color:#3378ce; font-size:10px; font-weight:800; letter-spacing:.17em; }
+.rt-login-form-wrap h2 { font-size:clamp(25px,3vw,31px); color:#1c3555; margin:12px 0 8px; letter-spacing:-.035em; }
+.rt-login-subtitle { color:#8391a3; margin:0 0 32px; font-size:13px; }
+.rt-login-form { display:flex; flex-direction:column; gap:10px; }
+.rt-login-form label { font-size:12px; font-weight:750; color:#49617f; }
+.rt-login-form input { width:100%; min-width:0; border:1px solid #dce5f1; background:#f9fbfe; color:#1b3352; border-radius:12px; font:inherit; font-size:15px; padding:14px 15px; margin-bottom:12px; transition:border-color .2s,box-shadow .2s; }
+.rt-login-form input:focus { outline:0; border-color:#3c80dc; box-shadow:0 0 0 3px rgba(49,115,216,.14); }
+.rt-login-submit { margin-top:8px; width:100%; min-height:50px; display:flex; align-items:center; justify-content:center; gap:12px; padding:12px 18px; border:0; border-radius:13px; background:linear-gradient(105deg,#235cbe,#3b80e7); color:white; font:inherit; font-weight:750; cursor:pointer; box-shadow:0 10px 22px rgba(34,94,183,.2); }
+.rt-login-submit:disabled { opacity:.7; cursor:wait; }
+.rt-login-error,.rt-auth-inline-error { color:#a52239; background:#fff1f3; border:1px solid #ffd3db; padding:10px 12px; border-radius:10px; font-size:12px; }
+.rt-login-footnote { font-size:11px; color:#95a1b0; margin-top:25px; text-align:center; }
+.rt-login-loading { min-height:100vh; display:grid; place-items:center; color:#466487; background:#f5f8fe; font-size:14px; }
+.rt-auth-sessionbar { display:flex; justify-content:flex-end; align-items:center; gap:18px; flex-wrap:wrap; padding:8px 20px; border-bottom:1px solid #dce6f2; background:#eff5ff; color:#476584; font-size:12px; }
+.rt-auth-online-dot { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:#23b78a; }
+.rt-auth-sessionbar button { padding:7px 12px; border:1px solid #ceddef; border-radius:8px; background:white; color:#245eae; font:inherit; font-weight:750; cursor:pointer; }
+.rt-auth-sessionbar button:disabled { cursor:wait; opacity:.7; }
+.rt-auth-inline-error { margin:10px auto; max-width:800px; }
+@media(max-width:750px) { .rt-login-page { padding:12px; } .rt-login-shell { grid-template-columns:1fr; min-height:0; } .rt-login-brand { min-height:235px; padding:25px; gap:17px; } .rt-login-brand h1 { font-size:29px; margin:7px 0; } .rt-login-brand-copy p { display:none; } .rt-login-brand-footer { display:none; } .rt-login-form-panel { padding:28px 24px 36px; } .rt-login-subtitle { margin-bottom:23px; } }
+@media(prefers-reduced-motion:reduce) { .rt-login-page * { transition:none !important; } }

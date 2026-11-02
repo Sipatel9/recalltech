@@ -1,0 +1,141 @@
+
+.add-device-panel {
+  margin-top: 25px;
+  padding: 30px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+}
+
+.add-device-panel p {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.add-device-tabs {
+  display: flex;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.add-device-tabs button {
+  flex: 1;
+  padding: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: white;
+  color: #182a40;
+  cursor: pointer;
+}
+
+.add-device-tabs button.active {
+  background: #175cd3;
+  color: white;
+  border-color: #175cd3;
+}
+
+.camera-upload {
+  padding: 24px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+}
+
+.camera-upload input {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.device-form {
+  display: grid;
+  gap: 17px;
+  margin-top: 25px;
+}
+
+.device-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.device-form input,
+.device-form select,
+.device-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.device-form button {
+  padding: 15px;
+  background: #175cd3;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.device-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.form-note {
+  font-size: 13px;
+}
+
+.recognized-text {
+  margin-top: 20px;
+}
+
+.recognized-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .add-device-panel {
+    padding: 18px;
+  }
+
+  .add-device-tabs {
+    flex-direction: column;
+  }
+}
+
+.camera-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: flex-start;
+  margin: 20px 0;
+}
+
+.camera-capture button {
+  background: #175cd3;
+  color: white;
+  border: none;
+  padding: 13px 20px;
+  border-radius: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.camera-capture button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.camera-capture video {
+  background: #111827;
+}

@@ -1,0 +1,46 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# React and Node.js
+node_modules/
+dist/
+.vite/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# Uploaded device images and local media
+backend/uploads/
+backend/media/
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local RecallTech upgrade packages
+RecallTech_*_Upgrade/
+
+# Old source-code backups
+*.backup_before*
+*.before-*
+
+# Device images stored locally
+backend/device_images/

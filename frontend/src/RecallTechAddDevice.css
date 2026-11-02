@@ -1,0 +1,314 @@
+/* RecallTech — Premium Add Device screen
+   Styling only. Import AFTER App.css and RecallTechPolish.css in App.jsx.
+   Keeps OCR, camera capture, manual entry and photo uploads unchanged. */
+
+.app .add-device-panel {
+  --rt-blue: #2563dc;
+  --rt-deep: #13294b;
+  --rt-muted: #697e9d;
+  --rt-border: #e4ebf7;
+  position: relative;
+  overflow: hidden;
+  padding: clamp(22px, 3.5vw, 42px);
+  border: 1px solid #e0e9f8;
+  border-radius: 27px;
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(26, 55, 111, .075), 0 3px 9px rgba(26, 55, 111, .035);
+  color: var(--rt-deep);
+}
+
+.app .add-device-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 7px;
+  background: linear-gradient(90deg, #173c84 0%, #337ef5 50%, #62d5dc 100%);
+}
+
+.app .add-device-panel > h2 {
+  margin: 10px 0 8px;
+  font-size: clamp(24px, 2.8vw, 32px);
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  color: #152d51;
+}
+
+.app .add-device-panel > p:first-of-type {
+  margin: 0 0 26px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--rt-muted);
+}
+
+.app .add-device-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 7px;
+  margin: 0 0 26px;
+  border-radius: 18px;
+  border: 1px solid #e2eaf7;
+  background: #f4f7fd;
+}
+
+.app .add-device-tabs button {
+  min-height: 58px;
+  padding: 13px 18px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: #516888;
+  font-size: 15px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.app .add-device-tabs button:hover:not(.active) {
+  background: #e9effc;
+  color: #20477f;
+}
+
+.app .add-device-tabs button.active {
+  background: linear-gradient(135deg, #215bcc, #317ff0);
+  color: #fff;
+  box-shadow: 0 7px 19px rgba(31, 96, 214, .25);
+}
+
+.app .camera-upload {
+  position: relative;
+  margin: 0 0 24px;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1.5px dashed #aac2e9;
+  border-radius: 22px;
+  background: radial-gradient(circle at 95% 4%, rgba(80, 152, 255, .13), transparent 40%),
+              linear-gradient(145deg, #f9fbff 0%, #eef5ff 100%);
+}
+
+.app .camera-upload h3 {
+  margin: 18px 0 8px;
+  font-size: 20px;
+  letter-spacing: -.025em;
+  color: #17345e;
+}
+
+.app .camera-upload p {
+  color: #5f7494;
+  line-height: 1.65;
+}
+
+.app .camera-upload input[type="file"] {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 15px;
+  margin-top: 20px;
+  border: 1px solid #dae5f6;
+  border-radius: 13px;
+  background: #fff;
+  color: #415a7d;
+}
+
+.app .camera-upload button:not(:disabled) {
+  border-radius: 12px;
+}
+
+.app .add-device-panel input[type="file"]::file-selector-button {
+  padding: 9px 13px;
+  margin-right: 12px;
+  border: 1px solid #d6e4fb;
+  border-radius: 9px;
+  background: #eaf2ff;
+  color: #2157a4;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app .add-device-panel [role="status"] {
+  display: block;
+  margin: 16px 0;
+  padding: 13px 17px;
+  border: 1px solid #d8e6fc;
+  border-radius: 12px;
+  background: #f1f6ff;
+  color: #214d85;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.app .device-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 19px;
+  margin: 26px 0 0;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--rt-border);
+  border-radius: 21px;
+  background: linear-gradient(145deg, #fff, #fbfdff);
+  box-shadow: 0 12px 28px rgba(34, 66, 126, .045);
+}
+
+.app .device-form > h3 {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  font-size: 21px;
+  letter-spacing: -.02em;
+  color: #17345e;
+}
+
+.app .device-form > label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #354c6d;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.app .device-form input:not([type="file"]),
+.app .device-form select,
+.app .device-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid #dbe5f2;
+  border-radius: 12px;
+  background: #fff;
+  color: #1a304f;
+  box-shadow: 0 1px 3px rgba(18, 45, 93, .025);
+  outline: none;
+  font-size: 14px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.app .device-form textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.app .device-form input:not([type="file"]):focus,
+.app .device-form select:focus,
+.app .device-form textarea:focus {
+  border-color: #4d8cf0;
+  box-shadow: 0 0 0 4px rgba(55, 122, 239, .12);
+}
+
+.app .device-form > label:has(textarea),
+.app .device-form > .rt-photo-upload-section,
+.app .device-form > .form-note,
+.app .device-form > button[type="submit"] {
+  grid-column: 1 / -1;
+}
+
+.app .device-form .rt-photo-upload-section {
+  margin: 2px 0;
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid #dce7f8;
+  border-radius: 20px;
+  background: radial-gradient(circle at 94% 4%, rgba(68, 144, 245, .13), transparent 45%),
+              #f5f9ff;
+}
+
+.app .rt-photo-upload-section h3 {
+  margin: 0 0 7px;
+  font-size: 19px;
+  color: #18355c;
+}
+
+.app .rt-photo-upload-section p {
+  line-height: 1.6;
+  color: #667b99;
+}
+
+.app .rt-photo-upload-section input[type="file"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.app .rt-photo-preview {
+  border-radius: 18px;
+  box-shadow: 0 12px 27px rgba(26, 57, 112, .095);
+}
+
+.app .device-form > .form-note {
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #f2f6fd;
+  color: #637896;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.app .device-form > button[type="submit"] {
+  min-height: 54px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(125deg, #1c55c5, #347fe9);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 9px 22px rgba(37, 99, 220, .2);
+  cursor: pointer;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.app .device-form > button[type="submit"]:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(37, 99, 220, .27);
+}
+
+.app .device-form > button[type="submit"]:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.app .recognized-text {
+  margin-top: 22px;
+  padding: 15px 19px;
+  border: 1px solid #e0e9f6;
+  border-radius: 13px;
+  background: #f9fbff;
+}
+
+.app .recognized-text summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #325e9d;
+}
+
+.app .recognized-text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: #435d7f;
+}
+
+@media (max-width: 680px) {
+  .app .add-device-panel { padding: 19px; border-radius: 19px; }
+  .app .add-device-tabs { gap: 7px; }
+  .app .add-device-tabs button { min-height: 52px; padding: 10px; font-size: 13px; }
+  .app .device-form { grid-template-columns: 1fr; padding: 17px; }
+  .app .device-form > h3,
+  .app .device-form > label,
+  .app .device-form > .rt-photo-upload-section,
+  .app .device-form > .form-note,
+  .app .device-form > button[type="submit"] { grid-column: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .add-device-panel *,
+  .app .add-device-panel *::before,
+  .app .add-device-panel *::after { transition: none !important; }
+}
