@@ -7,7 +7,7 @@ printed, so secrets don't appear in the logs.
 """
 import os
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import set_key
 
@@ -29,11 +29,20 @@ def main():
             "PGUSER": unquote(parsed.username or ""),
             "PGPASSWORD": unquote(parsed.password or ""),
         })
+        # Hosted databases such as Neon require encrypted connections; the
+        # PostgreSQL driver reads these PG* settings automatically.
+        query = parse_qs(parsed.query)
+        for param, env_name in (("sslmode", "PGSSLMODE"), ("channel_binding", "PGCHANNELBINDING")):
+            if query.get(param):
+                values[env_name] = query[param][0]
 
     # Production defaults: secure cookies, and only accept requests from
     # this app's own web address.
     values.setdefault("RECALLTECH_ENV", "production")
-    external = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    # Render and Koyeb publish the app's public address automatically.
+    external = (os.environ.get("RENDER_EXTERNAL_URL")
+                or (f"https://{os.environ['KOYEB_PUBLIC_DOMAIN']}" if os.environ.get("KOYEB_PUBLIC_DOMAIN") else "")
+                ).strip().rstrip("/")
     if external and not values.get("RECALLTECH_ALLOWED_ORIGINS"):
         values["RECALLTECH_ALLOWED_ORIGINS"] = external
 
