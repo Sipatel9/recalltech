@@ -1,8 +1,8 @@
 
 import { useEffect, useState } from 'react'
 
-export default function MoveDevice({ device, onMoved }) {
-  const [locations, setLocations] = useState([])
+export default function MoveDevice({ device, onMoved, recordType = 'test' }) {
+ const [locations, setLocations] = useState([])
   const [storageId, setStorageId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -61,10 +61,13 @@ export default function MoveDevice({ device, onMoved }) {
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            storage_id: Number(storageId)
+          
+         body: JSON.stringify({
+         storage_id: Number(storageId),
+         record_type: recordType
           })
-        }
+
+         }
       )
 
       const data = await response.json()

@@ -3,6 +3,7 @@ from invoice_voice import handle_invoice_question
 from typing import Literal
 
 import json
+import re
 import os
 from pathlib import Path
 from dotenv import dotenv_values
@@ -112,6 +113,7 @@ class AskRequest(BaseModel):
         min_length=1,
         max_length=500
     )
+    record_type: Literal["test", "real"] = "test"
 
 
 # -----------------------------------
@@ -120,26 +122,26 @@ class AskRequest(BaseModel):
 
 @router.post("/ask")
 def ask_recalltech(request: AskRequest):
-    invoice_request = handle_invoice_question(request.question)
-    if invoice_request is not None:
-        return invoice_request
-
+    # Keep Demo invoice functionality intact. No real invoice creation.
+    if request.record_type == "test":
+        invoice_request = handle_invoice_question(request.question)
+        if invoice_request is not None:
+            return invoice_request
+    elif re.search(r"\b(invoices?|receipts?)\b", request.question, re.IGNORECASE):
+        return {"answer": "Real business invoices are not enabled yet."}
 
     financial_answer = answer_financial_question(
-        request.question
+        request.question,
+        record_type=request.record_type,
     )
-
     if financial_answer is not None:
         return {"answer": financial_answer}
 
-
-    financial_answer = answer_financial_question(
-        request.question
-    )
-
-    if financial_answer is not None:
-        return {"answer": financial_answer}
-
+    if request.record_type == "real":
+        raise HTTPException(
+            status_code=403,
+            detail="External AI analysis of Real Business data is not enabled. Use the local Voice Assistant."
+        )
 
     # Check that the API key is configured.
 
@@ -155,7 +157,7 @@ def ask_recalltech(request: AskRequest):
 
 
     # Retrieve the latest database records.
-    records = get_assistant_records()
+    records = get_assistant_records(record_type=request.record_type)
 
     current_time = datetime.now(
         ZoneInfo("Europe/London")

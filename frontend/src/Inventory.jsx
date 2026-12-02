@@ -58,13 +58,24 @@ export default function Inventory({ devices = [], loading = false, error = '', o
     return () => controller.abort()
   }, [])
 
-  const categoryOptions = useMemo(() => {
-    if (categories.length > 0) return categories
-    return Object.entries(CATEGORY_LABELS).map(([category_key, category_name]) => ({
-      category_key,
-      category_name
-    }))
-  }, [categories])
+  
+const categoryOptions = useMemo(() => {
+  const availableCategories = categories.length > 0
+    ? categories
+    : Object.entries(CATEGORY_LABELS).map(
+        ([category_key, category_name]) => ({
+          category_key,
+          category_name
+        })
+      )
+
+  return availableCategories.filter(
+    item => !/bicycl/i.test(
+      `${item.category_key} ${item.category_name}`
+    )
+  )
+}, [categories])
+
 
   const categoryLabels = useMemo(() => ({
     ...CATEGORY_LABELS,

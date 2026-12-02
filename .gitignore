@@ -44,3 +44,8 @@ RecallTech_*_Upgrade/
 
 # Device images stored locally
 backend/device_images/
+
+# RecallTech upgrade folders, backups (may contain database copies) and zips
+RecallTech_*/
+*.zip
+.env.txt

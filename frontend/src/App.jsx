@@ -1,3 +1,4 @@
+import DeviceDetails from './DeviceDetails'
 
 
 import { useEffect, useState } from 'react'
@@ -12,6 +13,7 @@ import DevicePhoto from './DevicePhoto'
 import AddDevice from './AddDevice'
 import RecordSale from './RecordSale'
 import VoiceAssistant from './VoiceAssistant'
+import DealCheck from './DealCheck'
 import Dashboard from './Dashboard'
 import MovementHistory from './MovementHistory'
 
@@ -40,7 +42,8 @@ function App() {
     { id: 'inventory', label: 'Inventory', icon: '📦' },
     { id: 'add', label: 'Add Product', icon: '📷' },
     { id: 'sales', label: 'Record Sale', icon: '💰' },
-    { id: 'voice', label: 'Voice Assistant', icon: '🎙️' }
+    { id: 'voice', label: 'Voice Assistant', icon: '🎙️' },
+    { id: 'deal', label: 'Deal Check', icon: '🛡️' }
   ]
 
   useEffect(() => {
@@ -86,12 +89,19 @@ function App() {
     setSelectedDevice(null)
   }
 
-  function changePage(page) {
-    if (mode === 'real' && !['dashboard', 'inventory'].includes(page)) return
-    setActivePage(page)
-    setSelectedDevice(null)
-    setDetailsError('')
-  }
+
+
+function changePage(page) {
+  if (
+    mode === 'real' &&
+    !['dashboard', 'inventory', 'add', 'sales', 'voice', 'deal'].includes(page)
+  ) return
+
+  setActivePage(page)
+  setSelectedDevice(null)
+  setDetailsError('')
+}
+
 
   function switchMode(nextMode) {
     if (nextMode === mode) return
@@ -110,7 +120,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `/api/devices/${deviceId}`
+        `/api/devices/${deviceId}?record_type=${encodeURIComponent(mode)}`
       )
 
       if (!response.ok) {
@@ -190,11 +200,19 @@ function App() {
               activePage === item.id ? 'page' : undefined
             }
             onClick={() => changePage(item.id)}
-            disabled={mode === 'real' && !['dashboard', 'inventory'].includes(item.id)}
-            title={mode === 'real' && !['dashboard', 'inventory'].includes(item.id)
-              ? 'Coming after real business safeguards are implemented'
-              : undefined}
-          >
+          disabled={
+          mode === 'real' &&
+           
+         !['dashboard', 'inventory', 'add', 'sales', 'voice', 'deal'].includes(item.id)
+
+            }
+          title={
+          mode === 'real' &&
+          !['dashboard', 'inventory', 'add', 'sales', 'voice', 'deal'].includes(item.id)
+            ? 'Coming after real business safeguards are implemented'
+            : undefined
+           }
+           >
             <span aria-hidden="true">{item.icon}</span>
             {item.label}
           </button>
@@ -205,8 +223,10 @@ function App() {
         <div className={`rt-mode-notice ${mode === 'real' ? 'rt-mode-notice--real' : ''}`} role="status">
           <strong>{mode === 'real' ? 'REAL BUSINESS · PREVIEW' : 'DEMONSTRATION DATA'}</strong>
           <span>{mode === 'real'
-            ? 'Real inventory is view-only for now. Adding devices, sales and AI actions will be enabled after backend safeguards are complete.'
-            : "These devices and sales are test records, not your uncle's physical stock or earnings."}</span>
+          ? 'Real business preview. Some actions may be restricted until backend safeguards are complete.'
+          : "These devices and sales are test records, not your uncle's physical stock or earnings."}
+           </span>
+
         </div>
 
         {/* DASHBOARD PAGE */}
@@ -224,6 +244,7 @@ function App() {
               loading={loading}
               error={error}
               onNavigate={changePage}
+              onRefresh={refreshInventory}
             />
           )
         )}
@@ -254,134 +275,20 @@ function App() {
             )}
 
             {selectedDevice && (
-              <section className="details-panel">
-                <div className="details-heading">
-                  <h2>Device Details</h2>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDevice(null)}
-                    className="close-button"
-                  >
-                    Close
-                  </button>
-                </div>
-
-              <DevicePhoto
-               key={selectedDevice.device.device_id}
-               deviceId={selectedDevice.device.device_id}
-               />
-
-                <h3>
-                  {selectedDevice.device.brand}{' '}
-                  {selectedDevice.device.model}
-                </h3>
-
-                <p>
-                  Device ID: #{selectedDevice.device.device_id}
-                </p>
-
-                <div className="details-grid">
-                  <p>
-                    <strong>Category:</strong>{' '}
-                    {selectedDevice.device.category}
-                  </p>
-
-                  <p>
-                    <strong>Colour:</strong>{' '}
-                    {selectedDevice.device.colour ||
-                      'Not recorded'}
-                  </p>
-
-                  <p>
-                    <strong>Storage:</strong>{' '}
-                    {selectedDevice.device.storage_capacity ||
-                      'Not recorded'}
-                  </p>
-
-                  <p>
-                    <strong>Condition:</strong>{' '}
-                    {selectedDevice.device.device_condition}
-                  </p>
-
-                  <p>
-                    <strong>Status:</strong>{' '}
-                    {selectedDevice.device.status}
-                  </p>
-
-                  <p>
-                    <strong>Last recorded location:</strong>{' '}
-                    {selectedDevice.device.storage_name ||
-                      'Unknown'}
-                  </p>
-                </div>
-
-              {mode === 'test' && (
-                <MoveDevice
-                  device={selectedDevice.device}
-                  onMoved={refreshInventory}
-                />
-              )}
-
-              <MovementHistory
-               deviceId={selectedDevice.device.device_id}
+              <DeviceDetails
+                details={selectedDevice}
+                onClose={() => setSelectedDevice(null)}
+                onMoved={refreshInventory}
+                recordType={mode}
               />
-
-
-                <h3>Sales History</h3>
-
-                {(
-                  selectedDevice.sales_history || []
-                ).length === 0 ? (
-                  <p>No sales recorded for this device.</p>
-                ) : (
-                  selectedDevice.sales_history.map(
-                    (sale, index) => (
-                      <div
-                        className="sale-history"
-                        key={sale.sale_id ?? index}
-                      >
-                        <p>
-                          <strong>Buyer:</strong>{' '}
-                          {sale.shop_name ||
-                            sale.customer_name ||
-                            'Not recorded'}
-                        </p>
-
-                        <p>
-                          <strong>Sold for:</strong>{' '}
-                          £{sale.sale_price}
-                        </p>
-
-                        <p>
-                          <strong>Channel:</strong>{' '}
-                          {sale.sale_channel}
-                        </p>
-
-                        <p>
-                          <strong>Status:</strong>{' '}
-                          {sale.sale_status}
-                        </p>
-
-                        <p>
-                          <strong>Date:</strong>{' '}
-                          {sale.sold_at
-                            ? new Date(
-                                sale.sold_at
-                              ).toLocaleString('en-GB')
-                            : 'Not recorded'}
-                        </p>
-                      </div>
-                    )
-                  )
-                )}
-              </section>
             )}
           </>
         )}
 
         {/* ADD DEVICE PAGE */}
-        {mode === 'test' && activePage === 'add' && (
+
+         {activePage === 'add' && (
+
           <>
             <section className="welcome">
               <h2>Add New Product</h2>
@@ -391,12 +298,15 @@ function App() {
               </p>
             </section>
 
-            <AddDevice onSaved={refreshInventory} />
-          </>
-        )}
+               <AddDevice
+                onSaved={refreshInventory}
+                 recordType={mode}
+                 />
+                </>
+         )}
 
         {/* RECORD SALE PAGE */}
-        {mode === 'test' && activePage === 'sales' && (
+        {activePage === 'sales' && (
           <>
             <section className="welcome">
               <h2>Sales Management</h2>
@@ -405,21 +315,30 @@ function App() {
                 customer purchases.
               </p>
             </section>
-
             <RecordSale
-              devices={devices}
-              onSaved={refreshInventory}
-            />
-          </>
-        )}
+               devices={devices}
+               onSaved={refreshInventory}
+               recordType={mode}
+              />
+              </>
+              )}
 
         {/* VOICE ASSISTANT - FUTURE FEATURE */}
 
-{mode === 'test' && activePage === 'voice' && (
-  <VoiceAssistant devices={devices} />
+
+{activePage === 'voice' && (
+  <VoiceAssistant
+    devices={devices}
+    recordType={mode}
+  />
 )}
 
 
+
+        {/* DEAL CHECK — read-only analysis of the selected business mode */}
+        {activePage === 'deal' && (
+          <DealCheck key={mode} recordType={mode} />
+        )}
       </main>
     </div>
   )

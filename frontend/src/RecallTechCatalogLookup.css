@@ -1,0 +1,7 @@
+.rt-ubs__catalog { margin-top: 16px; padding: 16px; border: 1px solid #cddff8; border-radius: 14px; background: #f8fbff; color: #16345e; }
+.rt-ubs__catalog p { margin: 7px 0; }
+.rt-ubs__catalog a { color: #1358be; text-decoration: underline; overflow-wrap: anywhere; }
+.rt-ubs__catalog-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.rt-ubs__catalog-actions button { border:0; background:#245cc2; color:#fff; border-radius:9px; padding:10px 14px; font-weight:700; cursor:pointer; }
+.rt-ubs__catalog-actions button:disabled { opacity:.55; cursor:not-allowed; }
+.rt-ubs__catalog .rt-ubs__catalog-notice { color:#754c0c; font-size:.9rem; }

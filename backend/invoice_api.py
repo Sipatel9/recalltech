@@ -9,6 +9,9 @@ from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
+import os
+from db import get_connection
+from real_invoice_pdf import make_real_invoice_pdf
 
 import psycopg
 from fastapi import APIRouter, HTTPException
@@ -23,6 +26,7 @@ from reportlab.platypus import (
 )
 
 from db import get_connection
+from psycopg.types.json import Jsonb
 
 router = APIRouter(prefix="/invoices", tags=["Invoices"])
 
@@ -97,11 +101,20 @@ def make_demo_invoice_pdf(sale, items):
         Spacer(1, 10 * mm),
     ]
 
+
+    # Demo documents are previews of completed test sales, not issued invoices.
+    # The sales query contains sold_at, not a real invoice's issued_at.
     sold_at = sale.get("sold_at")
-    if isinstance(sold_at, datetime):
-        date_label = sold_at.strftime("%d %B %Y")
-    else:
-        date_label = str(sold_at)[:10] if sold_at else "Not recorded"
+    if sold_at is None:
+        raise ValueError("The demo sale has no recorded sale date.")
+
+    def format_date(value):
+        if isinstance(value, datetime):
+            return value.strftime("%d %B %Y")
+        return str(value)[:10]
+
+    sale_date_label = format_date(sold_at)
+
 
     buyer = sale.get("customer_name") or "Customer not recorded"
     shop = sale.get("shop_name")
@@ -113,7 +126,7 @@ def make_demo_invoice_pdf(sale, items):
         [[
             Paragraph("<b>SALE DETAILS</b><br/>" +
                       f"Reference: DEMO-{sale['sale_id']:05d}<br/>" +
-                      f"Date: {text(date_label)}<br/>" +
+                      f"Date: {text(sale_date_label)}<br/>" +
                       f"Channel: {text(sale.get('sale_channel', ''))}", standard),
             Paragraph("".join(buyer_lines), standard),
         ]],
@@ -244,7 +257,10 @@ def download_demo_invoice(sale_id: int):
     if item_total != Decimal(str(sale["total_amount"])):
         raise HTTPException(status_code=409, detail="Sale totals do not match its items. Please review the sale.")
 
-    result = make_demo_invoice_pdf(sale, items)
+    try:
+        result = make_demo_invoice_pdf(sale, items)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return StreamingResponse(
         result,
         media_type="application/pdf",
@@ -253,3 +269,314 @@ def download_demo_invoice(sale_id: int):
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get(
+    "/real-sales/{sale_id}/pdf",
+    summary="Download an issued Real Business invoice"
+)
+def download_real_invoice(sale_id: int):
+    try:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute("""
+                    SELECT
+                        i.sale_id,
+                        i.invoice_number,
+                        i.issued_at,
+                        i.invoice_status,
+                        i.seller_snapshot,
+                        i.customer_snapshot,
+                        i.items_snapshot,
+                        i.sale_date,
+                        i.sale_channel,
+                        i.total_amount
+                    FROM real_invoices i
+                    JOIN sales s
+                        ON s.sale_id = i.sale_id
+                    WHERE i.sale_id = %s
+                      AND s.record_type = 'real'
+                """, (sale_id,))
+
+                invoice = cur.fetchone()
+
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to retrieve invoice data."
+        ) from exc
+
+    if invoice is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "No invoice has been issued for this sale. "
+                "Issue the invoice before downloading."
+            )
+        )
+
+    if invoice["invoice_status"] != "issued":
+        raise HTTPException(
+            status_code=409,
+            detail="This invoice is not available for download."
+        )
+
+    seller = invoice["seller_snapshot"]
+    customer = invoice["customer_snapshot"]
+    items = invoice["items_snapshot"]
+
+    if not items:
+        raise HTTPException(
+            status_code=409,
+            detail="The saved invoice contains no devices."
+        )
+
+    calculated_total = sum(
+        (Decimal(str(item["sale_price"])) for item in items),
+        Decimal("0.00")
+    )
+
+    if calculated_total != Decimal(str(invoice["total_amount"])):
+        raise HTTPException(
+            status_code=409,
+            detail="Saved invoice totals do not match."
+        )
+
+    sale = {
+        "sale_id": invoice["sale_id"],
+        "sold_at": invoice["sale_date"],
+        "issued_at": invoice["issued_at"],
+        "sale_channel": invoice["sale_channel"],
+        "total_amount": invoice["total_amount"],
+        "customer_name": customer["customer_name"],
+        "shop_name": customer.get("shop_name"),
+        "billing_address": customer["billing_address"],
+    }
+
+    try:
+        pdf_buffer = make_real_invoice_pdf(
+            sale=sale,
+            items=items,
+            seller=seller,
+            invoice_number=invoice["invoice_number"],
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc)
+        ) from exc
+
+    return StreamingResponse(
+        pdf_buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{invoice["invoice_number"]}.pdf"'
+            ),
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+@router.post(
+    "/real-sales/{sale_id}/issue",
+    summary="Issue a permanent Real Business invoice"
+)
+def issue_real_invoice(sale_id: int):
+    try:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+
+                # Lock the sale to prevent two invoices
+                # from being issued simultaneously.
+                cur.execute("""
+                    SELECT
+                        s.sale_id,
+                        s.record_type,
+                        s.sale_status,
+                        s.sold_at,
+                        s.sale_channel,
+                        s.total_amount,
+                        c.customer_name,
+                        c.shop_name,
+                        c.billing_address
+                    FROM sales s
+                    LEFT JOIN customers c
+                        ON c.customer_id = s.customer_id
+                    WHERE s.sale_id = %s
+                    FOR UPDATE OF s
+                """, (sale_id,))
+
+                sale = cur.fetchone()
+
+                if sale is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Sale not found."
+                    )
+
+                if sale["record_type"] != "real":
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Only Real Business sales can receive real invoices."
+                    )
+
+                if sale["sale_status"] != "completed":
+                    raise HTTPException(
+                        status_code=409,
+                        detail="The sale must be completed first."
+                    )
+
+                # Reuse an existing invoice.
+                cur.execute("""
+                    SELECT invoice_number, issued_at, invoice_status
+                    FROM real_invoices
+                    WHERE sale_id = %s
+                """, (sale_id,))
+
+                existing = cur.fetchone()
+
+                if existing:
+                    if existing["invoice_status"] != "issued":
+                        raise HTTPException(
+                            status_code=409,
+                            detail="This invoice has been voided."
+                        )
+
+                    return {
+                        "invoice_number": existing["invoice_number"],
+                        "issued_at": existing["issued_at"].isoformat(),
+                        "already_issued": True,
+                    }
+
+                seller = {
+                    "name": os.getenv("INVOICE_SELLER_NAME", "").strip(),
+                    "address": os.getenv("INVOICE_SELLER_ADDRESS", "").strip(),
+                    "phone": os.getenv("INVOICE_SELLER_PHONE", "").strip(),
+                    "email": os.getenv("INVOICE_SELLER_EMAIL", "").strip(),
+                    "vat_number": os.getenv("INVOICE_SELLER_VAT_NUMBER", "").strip(),
+                }
+
+                if not seller["name"] or not seller["address"]:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Seller name and address must be configured."
+                    )
+
+                if seller["vat_number"]:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="VAT invoice handling must be configured before issuance."
+                    )
+
+                if not sale["customer_name"] or not (
+                    sale["billing_address"] or ""
+                ).strip():
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Customer name and billing address are required."
+                    )
+
+                if sale["sold_at"] is None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="The sale date is missing."
+                    )
+
+                cur.execute("""
+                    SELECT
+                        si.device_id,
+                        si.sale_price,
+                        d.brand,
+                        d.model,
+                        d.storage_capacity,
+                        d.colour,
+                        d.record_type
+                    FROM sale_items si
+                    JOIN devices d
+                        ON d.device_id = si.device_id
+                    WHERE si.sale_id = %s
+                    ORDER BY si.sale_item_id
+                """, (sale_id,))
+
+                items = cur.fetchall()
+
+                if not items:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="No devices were found for this sale."
+                    )
+
+                if any(item["record_type"] != "real" for item in items):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This sale contains a non-real device."
+                    )
+
+                calculated_total = sum(
+                    (Decimal(str(item["sale_price"])) for item in items),
+                    Decimal("0.00")
+                )
+
+                if calculated_total != Decimal(str(sale["total_amount"])):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Invoice total does not match the sale items."
+                    )
+
+                customer_snapshot = {
+                    "customer_name": sale["customer_name"],
+                    "shop_name": sale["shop_name"],
+                    "billing_address": sale["billing_address"],
+                }
+
+                items_snapshot = [
+                    {
+                        "device_id": item["device_id"],
+                        "sale_price": str(item["sale_price"]),
+                        "brand": item["brand"],
+                        "model": item["model"],
+                        "storage_capacity": item["storage_capacity"],
+                        "colour": item["colour"],
+                    }
+                    for item in items
+                ]
+
+                # Save permanent invoice details.
+                cur.execute("""
+                    INSERT INTO real_invoices (
+                        sale_id,
+                        seller_snapshot,
+                        customer_snapshot,
+                        items_snapshot,
+                        sale_date,
+                        sale_channel,
+                        total_amount
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    RETURNING invoice_number, issued_at
+                """, (
+                    sale_id,
+                    Jsonb(seller),
+                    Jsonb(customer_snapshot),
+                    Jsonb(items_snapshot),
+                    sale["sold_at"],
+                    sale["sale_channel"],
+                    sale["total_amount"],
+                ))
+
+                invoice = cur.fetchone()
+
+        return {
+            "invoice_number": invoice["invoice_number"],
+            "issued_at": invoice["issued_at"].isoformat(),
+            "already_issued": False,
+        }
+
+    except psycopg.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to issue the invoice."
+        ) from exc
+
+

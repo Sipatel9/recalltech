@@ -1,0 +1,70 @@
+/* Scoped premium Deal Check screen — no global app/layout overrides. */
+.rt-deal { display: grid; gap: 20px; width: 100%; color: #172b4d; }
+.rt-deal *, .rt-deal *::before, .rt-deal *::after { box-sizing: border-box; }
+.rt-deal__hero { position: relative; overflow: hidden; min-height: 220px; border-radius: 23px; padding: clamp(24px, 4vw, 38px); color: #fff; background: linear-gradient(120deg,#112e69 0%,#245dd1 65%,#5391f8 100%); box-shadow: 0 15px 38px rgba(30,77,161,.17); display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.rt-deal__hero::after { content: ''; position: absolute; width: 310px; height: 310px; right: -70px; top: -110px; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; box-shadow: 0 0 0 45px rgba(255,255,255,.035), 0 0 0 90px rgba(255,255,255,.025); pointer-events: none; }
+.rt-deal__hero > * { position: relative; z-index: 1; }
+.rt-deal__eyebrow { font-weight: 800; letter-spacing: .15em; font-size: 10px; color: #bfd8ff; }
+.rt-deal__hero h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.12; margin: 10px 0; letter-spacing: -.035em; color: #fff; }
+.rt-deal__hero h2 span { color: #8abaff; }
+.rt-deal__hero p { max-width: 560px; line-height: 1.55; color: #e1ecff; font-size: 14px; margin: 0; }
+.rt-deal__hero-tags { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+.rt-deal__hero-tags span { background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.16); padding: 7px 10px; border-radius: 100px; font-size: 11px; color: white; }
+.rt-deal__hero-mark { width: 112px; height: 112px; flex: 0 0 112px; display: grid; place-items: center; font-size: 62px; font-weight: 800; color: #fff; border: 2px solid rgba(255,255,255,.3); border-radius: 28px; transform: rotate(-12deg); background: linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.045)); box-shadow: 10px 16px 28px rgba(8,28,82,.27),inset 0 1px rgba(255,255,255,.35); }
+.rt-deal__hero-mark span { position: absolute; right: -15px; bottom: -10px; font-size: 25px; width: 42px; height: 42px; border-radius: 50%; background: #84c9ff; color: #15377e; display: grid; place-items: center; transform: rotate(12deg); }
+.rt-deal__mode { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #48668e; background: #f0f6ff; border: 1px solid #dfeaff; border-radius: 13px; padding: 12px 16px; font-size: 12px; font-weight: 700; }
+.rt-deal__mode-dot { width: 8px; height: 8px; background: #2c7bec; border-radius: 50%; }
+.rt-deal__mode > span:last-child { color: #6b819e; font-weight: 500; }
+.rt-deal__layout { display: grid; grid-template-columns: minmax(0,1.13fr) minmax(330px,.87fr); gap: 20px; align-items: start; }
+.rt-deal__card { background: #fff; border: 1px solid #e5ebf5; border-radius: 20px; box-shadow: 0 9px 32px rgba(33,62,103,.06); padding: clamp(18px,2.3vw,26px); min-width: 0; }
+.rt-deal__section-title { display: flex; align-items: center; gap: 12px; margin-bottom: 23px; }
+.rt-deal__section-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 12px; background: #edf4ff; color: #2762ca; font-size: 13px; font-weight: 800; }
+.rt-deal__section-title h3 { font-size: 17px; line-height: 1.25; font-weight: 800; color: #162e54; margin: 0 0 4px; }
+.rt-deal__section-title p { margin: 0; color: #7487a0; font-size: 12px; }
+.rt-deal__fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px 15px; }
+.rt-deal__fields label { min-width: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 750; color: #354e71; }
+.rt-deal__fields input, .rt-deal__fields select { min-width: 0; width: 100%; border: 1px solid #dce4f0; border-radius: 11px; padding: 12px 13px; color: #172e51; background: #fbfdff; min-height: 45px; font: inherit; font-size: 14px; outline: none; transition: border-color .15s,box-shadow .15s; }
+.rt-deal__fields input::placeholder { color: #a2b0c1; }
+.rt-deal__fields input:focus, .rt-deal__fields select:focus { border-color: #4386e9; box-shadow: 0 0 0 3px rgba(67,134,233,.13); background: #fff; }
+.rt-deal__fields input:disabled, .rt-deal__fields select:disabled { opacity: .6; }
+.rt-deal__fields label small { font-size: 11px; font-weight: 450; color: #7c8da1; line-height: 1.5; }
+.rt-deal__wide { grid-column: 1/-1; }
+.rt-deal__optional { font-weight: 400; color: #8393a7; }
+.rt-deal__imei-row { display: flex; gap: 8px; align-items: stretch; }
+.rt-deal__imei-row input { flex: 1; }
+.rt-deal__scanner-button { border: 1px solid #c5d9ff; color: #1f59bd; background: #f0f6ff; padding: 9px 12px; font-size: 12px; font-weight: 750; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.rt-deal__scanner-button:hover { background: #e4efff; }
+.rt-deal__submit { width: 100%; border: 0; border-radius: 12px; background: linear-gradient(110deg,#1d56bf,#3076e8); color: #fff; margin-top: 24px; min-height: 48px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 7px 17px rgba(39,99,208,.21); }
+.rt-deal__submit:hover:not(:disabled) { filter: brightness(1.07); }
+.rt-deal__submit:disabled { cursor: wait; opacity: .68; }
+.rt-deal__footnote { text-align: center; margin: 12px 0 0; color: #8192a8; font-size: 11px; }
+.rt-deal__error { border-radius: 10px; background: #fff2f2; border: 1px solid #ffcccc; color: #b42c2c; padding: 12px; margin-top: 15px; font-size: 12px; }
+.rt-deal__empty { text-align: center; min-height: 325px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.rt-deal__empty-icon { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 23px; font-size: 42px; font-weight: 800; color: #4380e5; background: linear-gradient(145deg,#eaf4ff,#dceaff); box-shadow: 7px 10px 18px rgba(35,100,200,.12); }
+.rt-deal__empty h4 { margin: 5px 0 0; color: #243a58; font-size: 17px; }
+.rt-deal__empty p { margin: 0; max-width: 275px; font-size: 12px; line-height: 1.65; color: #8191a6; }
+.rt-deal__analysis { display: grid; gap: 16px; }
+.rt-deal__verdict { background: #f0f5ff; border: 1px solid #d8e6ff; border-radius: 15px; padding: 18px; display: grid; gap: 6px; }
+.rt-deal__verdict small { color: #47658f; font-weight: 800; letter-spacing: .1em; font-size: 10px; }
+.rt-deal__verdict strong { color: #2053a7; font-size: 23px; line-height: 1.2; }
+.rt-deal__verdict span { color: #506d96; font-size: 12px; line-height: 1.5; }
+.rt-deal__verdict--buy { background: #effaf4; border-color: #bee8cb; }
+.rt-deal__verdict--buy strong { color: #187345; }
+.rt-deal__verdict--negotiate { background: #fff8eb; border-color: #f3dfb7; }
+.rt-deal__verdict--negotiate strong { color: #9a630b; }
+.rt-deal__verdict--walk_away { background: #fff2f2; border-color: #ffd3d3; }
+.rt-deal__verdict--walk_away strong { color: #b52b36; }
+.rt-deal__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.rt-deal__stats > div { border: 1px solid #e6edf6; border-radius: 12px; padding: 13px; min-width: 0; display: grid; gap: 5px; }
+.rt-deal__stats small { font-size: 11px; color: #788aa2; line-height: 1.35; }
+.rt-deal__stats strong { font-size: 15px; color: #213e6b; overflow-wrap: anywhere; }
+.rt-deal__stats strong span { font-size: 11px; color: #8995a7; font-weight: 500; }
+.rt-deal__explanation { font-size: 12px; color: #4d6483; line-height: 1.65; background: #f7faff; padding: 13px; border-radius: 11px; margin: 0; }
+.rt-deal__warnings { border: 1px solid #f6e0b7; background: #fffbf2; border-radius: 12px; padding: 13px 15px; }
+.rt-deal__warnings h4 { color: #8d5e15; font-size: 12px; margin: 0 0 8px; }
+.rt-deal__warnings ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.rt-deal__warnings li { color: #71582f; font-size: 11px; line-height: 1.5; }
+.rt-deal__disclaimer { color: #788a9f; font-size: 11px; line-height: 1.6; }
+@media (max-width: 1000px) { .rt-deal__layout { grid-template-columns: 1fr; } }
+@media (max-width: 580px) { .rt-deal__hero { padding: 24px; min-height: 0; } .rt-deal__hero-mark { display: none; } .rt-deal__fields { grid-template-columns: 1fr; } .rt-deal__wide { grid-column: auto; } .rt-deal__imei-row { flex-wrap: wrap; } .rt-deal__scanner-button { width: 100%; } .rt-deal__stats { grid-template-columns: 1fr 1fr; } .rt-deal__stats strong { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .rt-deal * { transition: none !important; } }

@@ -1,10 +1,11 @@
 """Read-only, database-backed monthly financial answers for RecallTech assistants.
 
 Requires backend/financial_reports.py with monthly_financial_report(record_type=...).
-Default mode is REAL; explicit 'demo'/'test'/'sample' selects test sales.
+Mode is supplied by the caller. Defaults to Demo for legacy calls.
 """
 
 import re
+from typing import Literal
 from decimal import Decimal
 
 from financial_reports import monthly_financial_report
@@ -14,7 +15,10 @@ def _gbp(value):
     return f"£{Decimal(str(value)):,.2f}"
 
 
-def answer_financial_question(question: str) -> str | None:
+def answer_financial_question(
+    question: str,
+    record_type: Literal["test", "real"] = "test"
+) -> str | None:
     """Return a financial answer, or None for non-financial questions.
 
     Currently supports current/previous monthly totals, not custom date or
@@ -35,8 +39,8 @@ def answer_financial_question(question: str) -> str | None:
     if not financial:
         return None
 
-    mode = "test" if re.search(r"\b(demo|test|sample|fictional)\b", q) else "real"
-    label = "demonstration" if mode == "test" else "verified business"
+    mode = record_type
+    label = "demonstration" if mode == "test" else "real business"
 
     if re.search(r"\b(today|yesterday|this week|last week|this year|last year|all time|all-time)\b", q):
         return ("RecallTech currently supports this month and last month in its "

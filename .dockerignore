@@ -1,0 +1,18 @@
+# Never put secrets, local environments or local data into the cloud image
+**/.env
+**/.env.*
+.env.txt
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend/dist
+backend/device_images
+backend/uploads
+backend/media
+.git
+RecallTech_*
+**/*.backup*
+**/*.before*
+**/*.zip

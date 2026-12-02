@@ -1,0 +1,25 @@
+/* Same premium financial report cards in both dashboard modes. */
+.rtd-dashboard .rtuf-finance { margin-top: 10px; }
+.rtd-dashboard .rtuf-heading { margin-top: 33px; }
+.rtd-dashboard .rtuf-refresh { border: 1px solid #d8e5f6; border-radius: 12px; background: #fff; color: #2860bb; padding: 10px 15px; font-size: 12px; font-weight: 750; cursor: pointer; }
+.rtd-dashboard .rtuf-refresh:hover { background: #eef5ff; }
+.rtd-dashboard .rtuf-subheading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 26px 0 13px; }
+.rtd-dashboard .rtuf-subheading h4 { margin: 0; color: #1c3454; font-size: 16px; font-weight: 800; }
+.rtd-dashboard .rtuf-subheading span { color: #8293ab; font-size: 12px; }
+.rtd-dashboard .rtuf-grid { display: grid; gap: 15px; }
+.rtd-dashboard .rtuf-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rtd-dashboard .rtuf-grid--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rtd-dashboard .rtuf-grid--channels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
+.rtd-dashboard .rtuf-card { display: flex; flex-direction: column; min-width: 0; padding: 20px; background: #fff; border: 1px solid #e4eaf4; border-radius: 19px; box-shadow: 0 9px 29px rgba(26,61,116,.045); }
+.rtd-dashboard .rtuf-card__label { color: #71839c; font-size: 12px; font-weight: 620; }
+.rtd-dashboard .rtuf-card__value { display: block; margin: 14px 0 7px; color: #1b355a; font-size: clamp(20px, 2.25vw, 29px); font-weight: 820; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.rtd-dashboard .rtuf-card__note { color: #8596aa; font-size: 11px; line-height: 1.55; }
+.rtd-dashboard .rtuf-empty { border: 1px dashed #cadbf2; border-radius: 16px; padding: 20px; color: #71839c; background: #f9fbff; font-size: 13px; }
+.rtd-dashboard .rtuf-footnote { margin: 18px 0 4px; color: #8394a9; font-size: 11px; line-height: 1.7; }
+@media (max-width: 1050px) {
+  .rtd-dashboard .rtuf-grid--three, .rtd-dashboard .rtuf-grid--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .rtd-dashboard .rtuf-grid--three, .rtd-dashboard .rtuf-grid--four { grid-template-columns: 1fr; }
+  .rtd-dashboard .rtuf-card { padding: 17px; }
+}

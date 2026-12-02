@@ -1,0 +1,44 @@
+/* Sign-up, two-step login and Manage users - matches AuthGate.css */
+.rt-login-switch { margin:18px 0 0; font-size:12.5px; color:#6f7f93; text-align:center; }
+.rt-login-switch button { border:0; background:none; padding:0 2px; color:#2864c4; font:inherit; font-weight:750; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.rt-login-hint { margin:-8px 0 6px; font-size:11.5px; color:#8391a3; }
+.rt-login-notice { color:#17644c; background:#ecfbf5; border:1px solid #bfeedd; padding:10px 12px; border-radius:10px; font-size:12px; margin:0 0 14px; }
+.rt-login-code { font-size:24px !important; letter-spacing:.3em; text-align:center; font-variant-numeric:tabular-nums; }
+
+.rt-setup-steps { margin:4px 0 14px; padding-left:20px; color:#405874; font-size:13px; line-height:1.55; }
+.rt-setup-steps li { margin-bottom:10px; }
+.rt-setup-add { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-top:10px; padding:12px; border:1px solid #dce5f1; border-radius:14px; background:#f9fbfe; }
+.rt-setup-add img { border-radius:10px; background:#fff; border:1px solid #e4ebf5; }
+.rt-setup-key { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; font-size:12px; color:#6f7f93; }
+.rt-setup-key code { font-size:13px; font-weight:700; color:#1b3352; background:#fff; border:1px dashed #c9d7ea; border-radius:8px; padding:8px 10px; overflow-wrap:anywhere; word-break:normal; letter-spacing:.04em; user-select:all; }
+.rt-setup-link { display:inline-block; width:fit-content; padding:8px 12px; border-radius:9px; background:#eaf2ff; color:#245eae; font-weight:750; text-decoration:none; }
+
+.rt-users-backdrop { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:16px; background:rgba(14,31,58,.45); }
+.rt-users-panel { width:min(680px,100%); max-height:min(86vh,760px); overflow:auto; background:#fff; border-radius:20px; padding:24px; box-shadow:0 30px 80px rgba(10,30,70,.3); color:#183253; }
+.rt-users-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:12px; }
+.rt-users-head h3 { margin:6px 0 4px; font-size:22px; letter-spacing:-.02em; }
+.rt-users-head p { margin:0; color:#6f7f93; font-size:12.5px; line-height:1.5; }
+.rt-users-close { border:0; background:#f0f5fd; color:#245eae; width:36px; height:36px; border-radius:10px; font-size:22px; cursor:pointer; flex:none; }
+.rt-users-list { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }
+.rt-users-item { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:14px; border:1px solid #e1e9f4; border-radius:14px; }
+.rt-users-pending { border-color:#f4d38a; background:#fffaf0; }
+.rt-users-disabled { opacity:.7; }
+.rt-users-who { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.rt-users-who span { font-size:12px; color:#6f7f93; }
+.rt-users-status { font-weight:700; }
+.rt-users-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.rt-users-actions button { padding:8px 12px; border:1px solid #ceddef; border-radius:9px; background:#fff; color:#245eae; font:inherit; font-size:12.5px; font-weight:750; cursor:pointer; }
+.rt-users-actions .rt-users-approve { background:linear-gradient(105deg,#235cbe,#3b80e7); color:#fff; border-color:transparent; }
+.rt-users-actions .rt-users-danger { color:#a52239; border-color:#f3c9d1; }
+.rt-users-actions button:disabled { opacity:.6; cursor:wait; }
+.rt-users-empty { color:#6f7f93; font-size:13px; }
+
+/* Phones: you can't scan your own screen, so the "Add to authenticator app"
+   button comes first, full width; the QR code shrinks below it. */
+@media (max-width: 560px) {
+  .rt-setup-add { flex-direction: column-reverse; align-items: stretch; }
+  .rt-setup-add img { width: 150px; height: 150px; align-self: center; }
+  .rt-setup-link { width: 100%; text-align: center; padding: 12px; font-size: 14px; }
+  .rt-setup-key code { text-align: center; font-size: 14px; }
+  .rt-users-item { align-items: flex-start; }
+}

@@ -1,0 +1,22 @@
+/* RecallTech Deal Check authenticity section; additive styles only. */
+.rt-risk-inputs { margin-top: 24px; padding: 20px; border: 1px solid #d8e4f3; border-radius: 14px; background: #f6f9fe; color: #183761; }
+.rt-risk-inputs h3 { margin: 0 0 8px; color: #183761; font-size: 1.05rem; }
+.rt-risk-inputs > p { margin: 0 0 18px; font-size: .9rem; line-height: 1.5; }
+.rt-risk-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.rt-risk-fields label { display: flex; flex-direction: column; gap: 7px; font-weight: 600; font-size: .88rem; min-width: 0; }
+.rt-risk-fields input,.rt-risk-fields select { box-sizing:border-box; width:100%; min-width:0; padding: 11px 12px; border: 1px solid #c2d3e8; border-radius: 9px; background:#fff; color:#173454; font:inherit; }
+.rt-risk-fields input:focus-visible,.rt-risk-fields select:focus-visible { outline: 2px solid #427ad7; outline-offset: 2px; }
+.rt-risk-results { margin: 18px 0; padding: 16px; border:1px solid #cfddf1; border-radius: 12px; background:#f9fbff; color:#153353; }
+.rt-risk-results h4 { margin: 0 0 10px; }
+.rt-risk-status { display:block; border-radius: 9px; padding: 11px; font-size:.9rem; line-height: 1.4; background:#e8eef9; color:#17385d; }
+.rt-risk-status--high { background:#fbe9e9; color:#8b2323; }
+.rt-risk-status--review { background:#fff1d9; color:#755110; }
+.rt-risk-flag-list { padding-left: 20px; margin: 12px 0; }
+.rt-risk-flag-list li { margin-bottom: 12px; }
+.rt-risk-flag-list p { margin: 5px 0; }
+.rt-risk-details { margin-top: 12px; font-size:.9rem; }
+.rt-risk-details ul { padding-left: 20px; margin: 7px 0; }
+.rt-risk-details li { margin: 5px 0; }
+.rt-risk-disclaimer,.rt-risk-legacy { font-size:.86rem; line-height:1.5; }
+.rt-risk-legacy { padding:12px; background:#fff1d9; border-radius:8px; }
+@media(max-width:650px) { .rt-risk-fields { grid-template-columns:1fr; } .rt-risk-inputs { padding:14px; } }

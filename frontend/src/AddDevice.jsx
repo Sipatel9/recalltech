@@ -1,8 +1,13 @@
 
 import { useEffect, useState } from 'react'
 import { createWorker } from 'tesseract.js'
+import { parseBoxLabel, mergeLabelPasses } from './RecallTechLabelParser.mjs'
+import { enhancedLabelCanvas } from './RecallTechOCRImage.mjs'
+import { extractElectronicsLabelEvidence } from './RecallTechElectronicsLabel.mjs'
 import CameraCapture from './CameraCapture'
+import UniversalBarcodeScanner from './UniversalBarcodeScanner'
 import './AddDevice.css'
+import './RecallTechAddDevicePremium.css'
 
 const emptyDevice = {
   category: 'phone',
@@ -15,6 +20,7 @@ const emptyDevice = {
   device_condition: 'good',
   purchase_price: '',
   asking_price: '',
+  storage_id: '',
   notes: ''
 }
 
@@ -38,107 +44,20 @@ function validIMEI(value) {
 }
 
 
-function readLabel(text) {
-  // Recognise Apple and Samsung models
-  const modelMatch = text.match(
-    /\b(iPhone\s*\d+\s*(?:Pro Max|Pro|Plus|mini)?|iPad\s*(?:Air|Pro|mini)?\s*\d*|Galaxy\s*[SAZ]\s*\d+)\b/i
-  )
-
-  const model = modelMatch?.[0]?.trim() || ''
-
-  // Recognise storage capacity
-
-const capacityMatch = text.match(
-  /\b(64|128|256|512)\s*(GB|G8|G6)\b|\b(1|2|4)\s*(TB|T8)\b/i
-)
-
-let detectedStorage = ''
-
-if (capacityMatch) {
-  detectedStorage = capacityMatch[0]
-    .replace(/\s+/g, '')
-    .replace(/G[86]$/i, 'GB')
-    .replace(/T8$/i, 'TB')
-    .toUpperCase()
-}
-
-
-  // Recognise device colour
-
-const colourMatch = text.match(
-  /\b(Desert Titanium|Natural Titanium|White Titanium|Black Titanium|Blue Titanium|Space Black|Space Grey|Space Gray|Midnight|Starlight|Black|Blue|White|Silver|Gold|Pink|Green|Purple)\b/i
-)
-
-// Correct common OCR spelling mistakes
-let detectedColour = colourMatch?.[0] || ''
-
-if (!detectedColour && /Desert\s+Tit[a-z]{3,}/i.test(text)) {
-  detectedColour = 'Desert Titanium'
-}
-
-if (!detectedColour && /Natural\s+Tit[a-z]{3,}/i.test(text)) {
-  detectedColour = 'Natural Titanium'
-}
-
-
-  // Extract labelled IMEI1 and IMEI2 separately
-  function labelledIMEI(label) {
-    const match = text.match(
-      new RegExp(label + '\\s*[:#-]?\\s*(\\d{15})', 'i')
-    )
-
-    return match && validIMEI(match[1])
-      ? match[1]
-      : ''
-  }
-
-  const imei1 = labelledIMEI('IMEI1') ||
-    labelledIMEI('IMEI/MEID') ||
-    labelledIMEI('IMEI(?![12])')
-
-  const imei2 = labelledIMEI('IMEI2')
-
-  // Extract a serial number when clearly labelled
-  const serialMatch = text.match(
-    /Serial\s*(?:No\.?|Number|#)?\s*[:#-]?\s*([A-Z0-9]{8,20})/i
-  )
-
-  let brand = ''
-  let category = 'phone'
-
-  if (/iPhone|iPad/i.test(model)) {
-    brand = 'Apple'
-  }
-
-  if (/Galaxy/i.test(model)) {
-    brand = 'Samsung'
-  }
-
-  if (/iPad/i.test(model)) {
-    category = 'tablet'
-  }
-
-  return {
-    category,
-    brand,
-    model,
-    colour: detectedColour,
-    storage_capacity: detectedStorage,
-    imei: imei1 || imei2,
-    serial_number: serialMatch?.[1] || ''
-  }
-}
-
-
-
-export default function AddDevice({ onSaved }) {
+export default function AddDevice({ onSaved, recordType = "test" }) {
   const [mode, setMode] = useState('camera')
   const [device, setDevice] = useState(emptyDevice)
+  const [storageLocations, setStorageLocations] = useState([])
+  const [storageError, setStorageError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [reading, setReading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [recognizedText, setRecognizedText] = useState('')
+  const [scanWarnings, setScanWarnings] = useState([])
+  const [scanFields, setScanFields] = useState([])
+  const [reviewCandidates, setReviewCandidates] = useState({ storage_capacity: [], serial_number: [] })
+  const [electronicsEvidence, setElectronicsEvidence] = useState(null)
 
 const [categories, setCategories] = useState([])
 const [categoryError, setCategoryError] = useState('')
@@ -147,6 +66,33 @@ const [showCategoryCreator, setShowCategoryCreator] = useState(false)
 const [newCategoryName, setNewCategoryName] = useState('')
 const [creatingCategory, setCreatingCategory] = useState(false)
 const [categoryMessage, setCategoryMessage] = useState('')
+
+useEffect(() => {
+  const controller = new AbortController()
+
+  async function loadStorageLocations() {
+    try {
+      const response = await fetch('/api/storage-locations', {
+        signal: controller.signal
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to load storage locations')
+      }
+
+      const data = await response.json()
+      setStorageLocations(data.locations || [])
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        setStorageError('Could not load storage locations.')
+      }
+    }
+  }
+
+  loadStorageLocations()
+
+  return () => controller.abort()
+}, [])
 
 
 useEffect(() => {
@@ -281,7 +227,43 @@ async function createNewCategory() {
   }
 }
 
-  function update(field, value) {
+    function onBarcodeConfirmed({ field, value, format }) {
+    if (field === 'catalog_match') {
+      // Optional, unverified community-catalogue suggestion. Never overwrite
+      // seller-entered brand/model. Preserve source and barcode in editable Notes.
+      const match = value || {}
+      setDevice(previous => {
+        const entry = `Catalogue suggestion (${match.source || 'public source'}): ${match.barcode || ''} — ${[match.brand, match.model].filter(Boolean).join(' ')}${match.source_url ? ' — ' + match.source_url : ''}`
+        return { ...previous,
+          brand: previous.brand || match.brand || '',
+          model: previous.model || match.model || '',
+          notes: previous.notes.includes(entry) ? previous.notes : [previous.notes, entry].filter(Boolean).join('\n')
+        }
+      })
+      setShowForm(true)
+      setMessage('Community catalogue suggestion added for review. Verify the exact product and variant before saving.')
+      return
+    }
+    if (field === 'imei' || field === 'serial_number') {
+      // A user explicitly identified the printed label. Keep other fields intact.
+      setDevice(previous => ({ ...previous, [field]: value }))
+      setShowForm(true)
+      setMessage(`Barcode confirmed as ${field === 'imei' ? 'IMEI' : 'serial number'}. Verify against the device before saving.`)
+    } else if (field === 'product_code') {
+      // The current DB schema has no product_code column. Store only after
+      // explicit confirmation in editable Notes, not as a model or IMEI.
+      setDevice(previous => {
+        const entry = `Product barcode (${format}): ${value}`
+        return { ...previous, notes: previous.notes.includes(entry) ? previous.notes : [previous.notes, entry].filter(Boolean).join('\n') }
+      })
+      setShowForm(true)
+      setMessage('Product barcode copied into Notes for review. No product details were guessed.')
+    } else {
+      setMessage('Barcode recognised but its meaning is unknown. Check the product label before using it.')
+    }
+  }
+
+function update(field, value) {
     setDevice(previous => ({
       ...previous,
       [field]: value
@@ -323,33 +305,83 @@ async function scanPhoto(event) {
 
 
 
-async function processPhoto(file) {
+async function processPhoto(file, options = {}) {
   if (!file) return
 
   setReading(true)
   setMessage('Reading device label...')
+  setReviewCandidates({ storage_capacity: [], serial_number: [] })
 
   let worker = null
 
   try {
     worker = await createWorker('eng')
 
-    const result = await worker.recognize(file)
-    const text = result.data.text || ''
+    // First read the original image, retaining its full detail.
+    const firstRead = await worker.recognize(file)
+    const originalText = firstRead.data.text || ''
 
-    if (!text.trim()) {
-      setMessage('No readable text found. Try a clearer photo.')
+    // Second pass: contrast-enhanced image makes tiny box-label text easier
+    // to recognise. If enhancement fails, the original result still works.
+    let enhancedText = ''
+    try {
+      const canvas = await enhancedLabelCanvas(file)
+      if (canvas) {
+        await worker.setParameters({ tessedit_pageseg_mode: '6' })
+        const secondRead = await worker.recognize(canvas)
+        enhancedText = secondRead.data.text || ''
+      }
+    } catch (enhancementError) {
+      // Keep the original scan rather than failing the whole workflow.
+      console.warn('RecallTech enhanced OCR was unavailable.')
+    }
+
+    if (!originalText.trim() && !enhancedText.trim()) {
+      setMessage('No readable text found. Photograph the small printed label closely, in good light, and try again.')
+      setScanWarnings([])
+      setScanFields([])
       return
     }
 
-    setRecognizedText(text)
+    // Extract from each OCR pass separately, then reconcile. Never invent
+    // numbers, and never auto-fill conflicting IMEI / serial readings.
+    const parsed = mergeLabelPasses(
+      parseBoxLabel(originalText),
+      parseBoxLabel(enhancedText)
+    )
+    const details = parsed.details
+    setReviewCandidates(parsed.reviewCandidates || { storage_capacity: [], serial_number: [] })
+    // Additional conservative Apple/electronics OCR review. Suggestions are never
+    // applied automatically and cannot overwrite manually entered values.
+    const electronic = extractElectronicsLabelEvidence([originalText, enhancedText].join('\n'))
+    setElectronicsEvidence(electronic)
+    setRecognizedText(
+      `Original OCR:\n${originalText}\n\nEnhanced OCR:\n${enhancedText || '(not available)'}`
+    )
 
-    const details = readLabel(text)
+    const displayedNames = {
+      brand: 'brand', model: 'model', colour: 'colour',
+      storage_capacity: 'storage', imei: 'IMEI', serial_number: 'serial number'
+    }
+    const identified = Object.entries(displayedNames)
+      .filter(([key]) => Boolean(details[key]))
+      .map(([, label]) => label)
+    const missing = ['imei', 'serial_number', 'storage_capacity', 'colour']
+      .filter(key => !details[key])
+      .map(key => displayedNames[key])
+    setScanFields(identified)
+    setScanWarnings([
+      ...parsed.warnings,
+      ...(missing.length ? [`Review or manually enter: ${missing.join(', ')}.`] : []),
+      'Verify the IMEI, serial number, colour and storage against the actual label before saving.'
+    ])
 
     setDevice(previous => {
       const updated = { ...previous }
 
       for (const [field, value] of Object.entries(details)) {
+        // One-photo barcode workflow must explicitly confirm a printed IMEI.
+        if (options.deferImei && field === 'imei') continue
         if (
           value &&
           (!updated[field] ||
@@ -365,8 +397,12 @@ async function processPhoto(file) {
     setShowForm(true)
 
     setMessage(
-      'Scan completed! Review the device details.'
+      identified.length
+        ? `Scan completed. Detected: ${identified.join(', ')}. Check every field before saving.`
+        : 'Text detected, but details need manual entry. Try a closer photograph of the box label.'
     )
+    // Only return a parser-validated IMEI, not an inferred EID/MEID/serial.
+    return { imeiCandidate: details.imei || '' }
 
   } catch (error) {
     console.error('RecallTech OCR error:', error)
@@ -403,10 +439,11 @@ async function processPhoto(file) {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          ...device,
-          brand: device.brand.trim(),
-          model: device.model.trim(),
+         body: JSON.stringify({
+         ...device,
+         record_type: recordType,
+         brand: device.brand.trim(),
+         model: device.model.trim(),
           colour: device.colour.trim() || null,
           storage_capacity:
             device.storage_capacity.trim() || null,
@@ -421,7 +458,7 @@ async function processPhoto(file) {
             device.asking_price === ''
               ? null
               : Number(device.asking_price),
-          storage_id: 1,
+          storage_id: Number(device.storage_id),
           notes: device.notes.trim() || null
         })
       })
@@ -485,6 +522,8 @@ async function processPhoto(file) {
       setDevicePhoto(null)
       setShowForm(false)
       setRecognizedText('')
+      setScanWarnings([])
+      setScanFields([])
       onSaved?.()
 
     } catch (error) {
@@ -495,9 +534,12 @@ async function processPhoto(file) {
   }
 
   return (
-    <section className="add-device-panel">
-      <h2>Add New Product</h2>
-      <p>Scan a product label or enter its details manually.</p>
+    
+<section className="add-device-panel">
+  <p className="rt-form-intro">
+    Choose how you would like to register your product.
+  </p>
+
 
       <div className="add-device-tabs">
         <button
@@ -526,8 +568,8 @@ async function processPhoto(file) {
             <CameraCapture onCapture={processPhoto} disabled={reading} />
           <h3>Scan Device Box Label</h3>
           <p>
-            Take a clear photo showing the model,
-            IMEI and serial-number information.
+            Photograph the small printed box label as closely and sharply as possible.
+            Keep the IMEI, serial, colour and storage text in focus.
           </p>
 
           <input
@@ -542,7 +584,80 @@ async function processPhoto(file) {
         </div>
       )}
 
+      <UniversalBarcodeScanner onUseIdentifier={onBarcodeConfirmed} onPhotoForOCR={(file) => processPhoto(file, { deferImei: true })} disabled={reading || saving} />
+
       {message && <p role="status">{message}</p>}
+
+      {mode === 'camera' && scanWarnings.length > 0 && (
+        <div className="rt-scanner-review" role="status" style={{
+          border: '1px solid #cbdcf4', borderRadius: '12px',
+          background: '#f4f8ff', color: '#183761', padding: '14px 18px',
+          margin: '12px 0', lineHeight: '1.55'
+        }}>
+          <strong>OCR review — {scanFields.length} fields detected</strong>
+          <ul style={{ margin: '8px 0 0', paddingLeft: '22px' }}>
+            {scanWarnings.map((warning, index) => <li key={index}>{warning}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {mode === 'camera' && (reviewCandidates.storage_capacity.length > 0 || reviewCandidates.serial_number.length > 0) && (
+        <div className="rt-ocr-review-candidates" style={{border:'1px solid #b9cfee', borderRadius:12, padding:18, margin:'14px 0', background:'#fff'}}>
+          <h3 style={{marginTop:0}}>Uncertain label readings — verify before applying</h3>
+          <p>These are possible readings, not confirmed specifications. Compare each one with the printed box before selecting it. Nothing is saved automatically.</p>
+          {reviewCandidates.storage_capacity.length > 0 && (
+            <div style={{marginBottom:14}}>
+              <strong>Storage — OCR may have confused GB with numbers</strong>
+              <div style={{display:'flex', gap:8, flexWrap:'wrap', marginTop:8}}>
+                {reviewCandidates.storage_capacity.map(value => <button key={value} type="button" disabled={saving || Boolean(device.storage_capacity)} onClick={() => {
+                  setDevice(previous => previous.storage_capacity ? previous : {...previous, storage_capacity:value})
+                  setMessage('Possible storage selected. Verify against the printed label before saving.')
+                }}>Use {value} after checking label</button>)}
+              </div>
+            </div>
+          )}
+          {reviewCandidates.serial_number.length > 0 && (
+            <div>
+              <strong>Serial — the two OCR passes disagree</strong>
+              <p>Check every character on the box. Particularly check 5/S, 0/O, 1/I and 8/B.</p>
+              <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+                {reviewCandidates.serial_number.map(value => <button key={value} type="button" disabled={saving || Boolean(device.serial_number)} onClick={() => {
+                  setDevice(previous => previous.serial_number ? previous : {...previous, serial_number:value})
+                  setMessage('Serial candidate selected. Verify every character against the label before saving.')
+                }}>Use serial: {value}</button>)}
+              </div>
+            </div>
+          )}
+          <p style={{fontSize:13}}>If neither candidate matches the box, enter the correct value manually in Review Product Details.</p>
+        </div>
+      )}
+
+      {mode === 'camera' && electronicsEvidence && (
+        <div className="rt-electronics-review" style={{border:'1px solid #b9cfee',borderRadius:12,padding:18,margin:'16px 0',background:'#f5f9ff'}}>
+          <h3 style={{marginTop:0}}>Electronics box label — review suggestions</h3>
+          <p>Only text detected on the photographed label is suggested. Check every value against the physical box. Existing entries will not be replaced.</p>
+          {Object.entries(electronicsEvidence.fields).length ? (
+            <>
+              <ul>
+                {Object.entries(electronicsEvidence.fields).map(([field,value]) => (
+                  <li key={field}><strong>{field.replaceAll('_',' ')}:</strong> {field === 'imei' ? `•••• ${value.slice(-4)} (checksum passed)` : value}</li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => {
+                setDevice(previous => {
+                  const next = {...previous}
+                  Object.entries(electronicsEvidence.fields).forEach(([key,value]) => { if (!next[key] || next[key] === emptyDevice[key]) next[key] = value })
+                  return next
+                })
+                setShowForm(true)
+                setMessage('Electronics suggestions copied into empty fields only. Verify every value before saving.')
+              }}>Apply suggestions to empty fields</button>
+            </>
+          ) : <p>No reliable electronics details detected in this photo.</p>}
+          {electronicsEvidence.warnings.map((warning,index) => <p key={index} style={{color:'#925300'}}>{warning}</p>)}
+          <p style={{fontSize:13}}>An IMEI checksum is not an authenticity or blacklist check. No IMEI or serial was sent to an external catalogue.</p>
+        </div>
+      )}
 
       {showForm && (
         <form onSubmit={saveDevice} className="device-form">
@@ -595,7 +710,7 @@ async function processPhoto(file) {
       <input
         id="new-category-name"
         type="text"
-        placeholder="e.g. Bicycles"
+        placeholder="e.g. Smart Home Devices"
         value={newCategoryName}
         onChange={event =>
           setNewCategoryName(event.target.value)
@@ -657,9 +772,7 @@ async function processPhoto(file) {
 
   [
     'serial_number',
-    device.category === 'bicycle'
-      ? 'Frame Number / Serial Number'
-      : 'Serial Number (Optional)',
+    'Serial Number (Optional)',
     false
   ]
 ].map(([field, label, required]) => (
@@ -718,14 +831,59 @@ async function processPhoto(file) {
             />
           </label>
 
-          <label>
-            Notes
-            <textarea
-              value={device.notes}
-              onChange={e => update('notes', e.target.value)}
-              rows="3"
-            />
-          </label>
+          
+            
+           
+          
+
+<div className="rt-storage-field">
+  <label htmlFor="rt-storage-location">
+    Storage Location
+  </label>
+
+  <select
+    id="rt-storage-location"
+    value={device.storage_id}
+    onChange={e =>
+      update('storage_id', e.target.value)
+    }
+    required
+  >
+    <option value="">Select storage location</option>
+
+    {storageLocations.map(location => (
+      <option
+        key={location.storage_id}
+        value={location.storage_id}
+      >
+        {location.storage_name}
+      </option>
+    ))}
+  </select>
+
+  {storageError && (
+    <p role="alert" className="error">
+      {storageError}
+    </p>
+  )}
+</div>
+
+<label>
+  Notes
+  <textarea
+    value={device.notes}
+    onChange={e =>
+      update('notes', e.target.value)
+    }
+    rows="3"
+    placeholder="Additional product information..."
+  />
+</label>
+
+                    {storageError && (
+                    <p role="alert">{storageError}</p>
+                     )}
+            
 
 <div className="rt-photo-upload-section">
   <h3>📸 Product Photograph</h3>

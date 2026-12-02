@@ -20,13 +20,15 @@ class SaleCreate(BaseModel):
     customer_name: str = Field(min_length=1)
     customer_type: Literal["shopkeeper", "individual"]
     shop_name: str | None = None
+    billing_address: str | None = None
     sale_channel: Literal[
         "facebook", "shopkeeper", "direct", "other"
     ]
     items: list[SaleItem] = Field(min_length=1)
 
 
-    record_type: Literal["test"] = "test"
+    
+    record_type: Literal["test", "real"] = "test"
 
 
 
@@ -81,35 +83,42 @@ def record_sale(sale: SaleCreate):
                         )
                     )
 
-                if device[1] != "test":
+                
+                if device[1] != sale.record_type:
                     raise HTTPException(
                         status_code=403,
                         detail=(
-                            "Real business devices cannot be sold "
-                            "through the demo sales API."
+                            f"Device #{device_id} does not belong "
+                            "to the selected business mode."
                         )
                     )
 
 
+
+            
             # Save the buyer.
             cur.execute(
                 """
                 INSERT INTO customers (
                     customer_name,
                     customer_type,
-                    shop_name
+                    shop_name,
+                    billing_address
                 )
-                VALUES (%s, %s, %s)
+                VALUES (%s, %s, %s, %s)
                 RETURNING customer_id
                 """,
                 (
                     sale.customer_name.strip(),
                     sale.customer_type,
-                    sale.shop_name
+                    sale.shop_name,
+                    sale.billing_address.strip()
+                    if sale.billing_address else None
                 )
             )
 
             customer_id = cur.fetchone()[0]
+
 
 
             # Create one sale for all selected devices.

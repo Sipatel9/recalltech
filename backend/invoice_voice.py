@@ -11,6 +11,9 @@ from datetime import datetime
 
 from psycopg.rows import dict_row
 from db import get_connection
+from smart_search import search_terms
+
+_LATEST = re.compile(r"\b(last|latest|recent|newest|most recent)\b")
 
 
 def _normalise(value):
@@ -20,7 +23,7 @@ def _normalise(value):
 def _is_invoice_request(question):
     q = _normalise(question)
     return bool(re.search(r"\b(invoice|invoices)\b", q) and re.search(
-        r"\b(create|make|generate|download|prepare|get|need|want|show|give|send|can|could|please)\b", q
+        r"\b(create|make|generate|download|prepare|get|need|want|show|give|send|can|could|please|for|provide|print|email|kindly|of)\b", q
     ))
 
 
@@ -63,7 +66,18 @@ def resolve_invoice_request(question, sales):
         requested_id = int(sale_id_match.group(1))
         matches = [s for s in sales if s["sale_id"] == requested_id]
     else:
-        query_tokens = set(q.split()) - _STOP
+        # Every word the records know (devices and buyers). Unknown filler
+        # words such as "provide" or "kindly" are ignored, not required.
+        known_words = set()
+        for sale in sales:
+            for device in sale["devices"]:
+                known_words.update(_normalise(" ".join(str(device.get(f) or "") for f in (
+                    "brand", "model", "storage_capacity", "colour"))).split())
+            known_words.update(_normalise(sale.get("customer_name") or "").split())
+            known_words.update(_normalise(sale.get("shop_name") or "").split())
+        kept, _ignored = search_terms(
+            [w for w in q.split() if w not in _STOP], known_words)
+        query_tokens = set(kept)
         if query_tokens:
             matches = []
             for sale in sales:
@@ -82,8 +96,12 @@ def resolve_invoice_request(question, sales):
         else:
             matches = sales[:5]
 
+        # "invoice for my last sale" / "latest iPhone sale" -> most recent one.
+        if _LATEST.search(q) and matches:
+            matches = matches[:1]
+
     if not matches:
-        return {"answer": "I couldn't find a matching completed demonstration sale. Please check the device model or sale number. Real invoices aren't enabled yet."}
+        return {"answer": "I couldn't find a matching completed demonstration sale. Please check the device model, buyer name or sale number."}
 
     if len(matches) > 1:
         return {
@@ -124,6 +142,7 @@ def handle_invoice_question(question):
                 LEFT JOIN customers c ON c.customer_id = s.customer_id
                 WHERE s.sale_status = 'completed'
                   AND s.record_type = 'test'
+                  AND d.record_type = 'test'
                 ORDER BY s.sold_at DESC NULLS LAST, s.sale_id DESC, si.sale_item_id
                 LIMIT 500
             """)

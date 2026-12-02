@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './VoiceAssistantPremium.css'
 import './VoiceInvoice.css'
 
+import './RecallTechVoiceRefinement.css'
+
 const SUGGESTED_QUESTIONS = [
   {
     label: 'Find a device',
@@ -27,7 +29,7 @@ const SUGGESTED_QUESTIONS = [
 
 // App.jsx may continue passing devices={devices}; this screen now asks
 // the existing FastAPI /siri/ask endpoint instead of filtering React data.
-export default function VoiceAssistant() {
+export default function VoiceAssistant({ recordType = 'test' }) {
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState([])
   const [waiting, setWaiting] = useState(false)
@@ -41,6 +43,8 @@ export default function VoiceAssistant() {
   const messageIdRef = useRef(0)
   const endRef = useRef(null)
   const pendingInvoiceRef = useRef(null)
+  const previousQuestionRef = useRef(null)
+  const lastModeRef = useRef(recordType)
   const [invoiceDecisions, setInvoiceDecisions] = useState({})
 
   useEffect(() => {
@@ -54,6 +58,18 @@ export default function VoiceAssistant() {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     }
   }, [])
+
+  // Clear all invoice approvals and chat context on mode change.
+  useEffect(() => {
+    if (lastModeRef.current !== recordType) {
+      requestRef.current?.abort()
+      pendingInvoiceRef.current = null
+      previousQuestionRef.current = null
+      lastModeRef.current = recordType
+      setInvoiceDecisions({})
+      setMessages([])
+    }
+  }, [recordType])
 
   function newMessage(role, text, extra = {}) {
     messageIdRef.current += 1
@@ -75,7 +91,7 @@ export default function VoiceAssistant() {
     const deviceNames = invoice.devices.map(d => [d.brand, d.model].filter(Boolean).join(' ')).join(', ')
     const message = newMessage(
       'assistant',
-      `Please confirm demo Sale #${invoice.sale_id}: ${deviceNames}, buyer ${invoice.buyer}, total £${Number(invoice.total_amount).toFixed(2)}.`,
+      `Please confirm ${invoice.record_type === 'real' ? 'issued Real invoice' : 'demo Sale'} #${invoice.sale_id}: ${deviceNames}, buyer ${invoice.buyer}, total £${Number(invoice.total_amount).toFixed(2)}.`,
       { invoice_action: 'confirm', invoice }
     )
     pendingInvoiceRef.current = { invoice, messageId: message.id }
@@ -84,12 +100,14 @@ export default function VoiceAssistant() {
   }
 
   function confirmInvoice(invoice, messageId) {
-    if (invoice.record_type !== 'test') return
+    if (invoice.record_type !== recordType || !['test', 'real'].includes(invoice.record_type)) return
     setInvoiceDecisions(previous => ({ ...previous, [messageId]: 'confirmed' }))
     if (pendingInvoiceRef.current?.messageId === messageId) pendingInvoiceRef.current = null
     const reply = newMessage(
       'assistant',
-      `Confirmed: demo Sale #${invoice.sale_id}. Use the download link below to save the sample invoice PDF. No sale or stock was changed.`,
+      invoice.record_type === 'real'
+        ? `Confirmed: existing issued invoice ${invoice.invoice_number} for Real Sale #${invoice.sale_id}. Download the PDF below. No new invoice was issued and no sale or stock was changed.`
+        : `Confirmed: demo Sale #${invoice.sale_id}. Use the download link below to save the sample invoice PDF. No sale or stock was changed.`,
       { download_invoice: invoice }
     )
     setMessages(previous => [...previous, reply])
@@ -105,6 +123,11 @@ export default function VoiceAssistant() {
   }
 
   async function askRecallTech(text) {
+    // Never reuse a previous question across Demo/Real mode changes.
+    if (lastModeRef.current !== recordType) {
+      previousQuestionRef.current = null
+      lastModeRef.current = recordType
+    }
     const prompt = String(text ?? '').trim()
     if (!prompt || submittingRef.current) return
 
@@ -143,11 +166,17 @@ export default function VoiceAssistant() {
       const response = await fetch('/api/siri/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: prompt }),
+        body: JSON.stringify({
+        question: prompt,
+        record_type: recordType,
+        previous_question: previousQuestionRef.current
+    }),
         signal: controller.signal
       })
 
       const data = await response.json().catch(() => ({}))
+      // Ignore a response belonging to the mode that was just left.
+      if (recordType !== lastModeRef.current) return
 
       if (!response.ok) {
         const detail = typeof data.detail === 'string' ? data.detail : ''
@@ -168,6 +197,12 @@ export default function VoiceAssistant() {
         pendingInvoiceRef.current = { invoice: data.invoice, messageId: assistantMessage.id }
       }
       setMessages(previous => [...previous, assistantMessage])
+      // V9: remember the resolved question ("who bought samsung s24"), so the
+      // next follow-up ("where is it?") still knows which device we mean.
+      previousQuestionRef.current =
+        typeof data.resolved_question === 'string' && data.resolved_question.trim()
+          ? data.resolved_question.trim()
+          : prompt
 
       if (readReplies) speak(answer)
     } catch (err) {
@@ -241,6 +276,7 @@ export default function VoiceAssistant() {
   function clearChat() {
     if (submittingRef.current) return
     setMessages([])
+    previousQuestionRef.current = null
     setInvoiceDecisions({})
     pendingInvoiceRef.current = null
     setError('')
@@ -304,9 +340,9 @@ export default function VoiceAssistant() {
                           key={invoice.sale_id}
                           className="rt-invoice-choice"
                           onClick={() => chooseInvoice(invoice)}
-                          disabled={waiting}
+                          disabled={waiting || invoice.record_type !== recordType}
                         >
-                          <strong>Demo Sale #{invoice.sale_id}</strong>
+                          <strong>{invoice.record_type === 'real' ? `Issued invoice ${invoice.invoice_number}` : `Demo Sale #${invoice.sale_id}`}</strong>
                           <span>{invoice.devices.map(d => [d.brand, d.model].filter(Boolean).join(' ')).join(', ')}</span>
                           <small>{invoice.buyer} · £{Number(invoice.total_amount).toFixed(2)}</small>
                         </button>
@@ -314,26 +350,30 @@ export default function VoiceAssistant() {
                     </div>
                   )}
                   {message.invoice_action === 'confirm' && message.invoice && !invoiceDecisions[message.id] && (
-                    <div className="rt-invoice-confirm" aria-label="Confirm demo invoice details">
-                      <div className="rt-invoice-confirm__label">DEMO INVOICE PREVIEW</div>
+                    <div className="rt-invoice-confirm" aria-label="Confirm invoice details">
+                      <div className="rt-invoice-confirm__label">{message.invoice.record_type === 'real' ? 'ISSUED REAL INVOICE' : 'DEMO INVOICE PREVIEW'}</div>
                       <div><span>Sale</span><strong>#{message.invoice.sale_id}</strong></div>
                       <div><span>Buyer</span><strong>{message.invoice.buyer}</strong></div>
                       <div><span>Devices</span><strong>{message.invoice.devices.map(d => [d.brand, d.model].filter(Boolean).join(' ')).join(', ')}</strong></div>
                       <div><span>Total</span><strong>£{Number(message.invoice.total_amount).toFixed(2)}</strong></div>
-                      <small>Sample only — not a real invoice.</small>
+                      <small>{message.invoice.record_type === 'real' ? 'Downloads an already-issued invoice only. Does not create a new invoice.' : 'Sample only — not a real invoice.'}</small>
                       <div className="rt-invoice-confirm__actions">
-                        <button type="button" onClick={() => confirmInvoice(message.invoice, message.id)} disabled={waiting}>Confirm details</button>
+                        <button type="button" onClick={() => confirmInvoice(message.invoice, message.id)} disabled={waiting || message.invoice.record_type !== recordType}>Confirm details</button>
                         <button type="button" onClick={() => cancelInvoice(message.id)} disabled={waiting}>Cancel</button>
                       </div>
                     </div>
                   )}
-                  {message.download_invoice && message.download_invoice.record_type === 'test' && (
+                  {message.download_invoice && message.download_invoice.record_type === recordType && (
                     <a
                       className="rt-invoice-download"
-                      href={`/api/invoices/sales/${message.download_invoice.sale_id}/pdf`}
-                      download={`RecallTech-DEMO-${String(message.download_invoice.sale_id).padStart(5, '0')}.pdf`}
+                      href={message.download_invoice.record_type === 'real'
+                        ? `/api/invoices/real-sales/${message.download_invoice.sale_id}/pdf`
+                        : `/api/invoices/sales/${message.download_invoice.sale_id}/pdf`}
+                      download={message.download_invoice.record_type === 'real'
+                        ? `${message.download_invoice.invoice_number}.pdf`
+                        : `RecallTech-DEMO-${String(message.download_invoice.sale_id).padStart(5, '0')}.pdf`}
                     >
-                      ↓ Download sample PDF invoice
+                      {message.download_invoice.record_type === 'real' ? '↓ Download issued PDF invoice' : '↓ Download sample PDF invoice'}
                     </a>
                   )}
                   {message.role === 'assistant' && (
@@ -427,7 +467,7 @@ export default function VoiceAssistant() {
           </div>
           <div className="rt-ai__note">
             <span aria-hidden="true">ⓘ</span>
-            <p><strong>Answers from RecallTech records.</strong> Monthly finance answers and sample PDF invoice requests are available. Real invoices will be enabled after business details and access security are configured.</p>
+            <p><strong>Answers from RecallTech records.</strong> Monthly finance answers and sample PDF invoice requests are available. Already-issued Real invoice PDFs can be downloaded after confirmation. Issuing a new Real invoice remains in Real Sales History.</p>
           </div>
         </aside>
       </div>

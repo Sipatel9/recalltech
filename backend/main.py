@@ -11,6 +11,8 @@ import psycopg
 from db import get_connection
 from assistant_api import router as assistant_router
 from siri_api import router as siri_router
+from catalog_api import router as catalog_router
+from deal_check_api import router as deal_check_router
 import re
 from device_photos import router as device_photos_router
 from financial_reports import router as financial_reports_router
@@ -27,7 +29,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 import hmac
 from session_store import is_session_active
-from session_store import is_session_active
+from user_accounts import is_active_user
 
 
 
@@ -49,6 +51,8 @@ app.include_router(sales_router)
 app.include_router(invoice_history_router)
 app.include_router(assistant_router)
 app.include_router(siri_router)
+app.include_router(catalog_router)
+app.include_router(deal_check_router)
 app.include_router(device_photos_router)
 app.include_router(financial_reports_router)
 app.include_router(invoice_router)
@@ -164,6 +168,7 @@ class DeviceCreate(BaseModel):
     asking_price: Decimal | None = Field(default=None, ge=0)
     storage_id: int | None = None
     notes: str | None = None
+    record_type: Literal["test", "real"] = "test"
 
 
 @app.post("/devices", status_code=201)
@@ -204,7 +209,7 @@ def add_device(device: DeviceCreate):
                          %s, %s, %s,
                          %s, %s, %s,
                           %s, %s,
-                          'test'
+                         %s
                             )
                    RETURNING device_id
                    """,
@@ -219,8 +224,9 @@ def add_device(device: DeviceCreate):
                         device.device_condition,
                         device.purchase_price,
                         device.asking_price,
-                        device.storage_id,
-                        device.notes
+                            device.storage_id,
+                            device.notes,
+                            device.record_type
                     )
                 )
 
@@ -270,123 +276,68 @@ def add_device(device: DeviceCreate):
         )
 
 @app.get("/devices/search")
-def search_devices(q: str):
+def search_devices(q: str, record_type: Literal["test", "real"] = "test"):
     if not q.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Please enter a search term"
-        )
-
+        raise HTTPException(status_code=400, detail="Please enter a search term")
     try:
         with get_connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(
-                    """
-                    SELECT
-                        d.device_id,
-                        d.category,
-                        d.brand,
-                        d.model,
-                        d.colour,
-                        d.storage_capacity,
-                        d.status,
-                        s.storage_name
+                cursor.execute("""
+                    SELECT d.device_id, d.category, d.brand, d.model,
+                           d.colour, d.storage_capacity, d.status,
+                           s.storage_name
                     FROM devices d
-                    LEFT JOIN storage_locations s
-                        ON d.storage_id = s.storage_id
-                    WHERE
-                        d.brand ILIKE %s
-                        OR d.model ILIKE %s
-                        OR d.colour ILIKE %s
-                        OR s.storage_name ILIKE %s
+                    LEFT JOIN storage_locations s ON d.storage_id = s.storage_id
+                    WHERE d.record_type = %s
+                      AND (d.brand ILIKE %s OR d.model ILIKE %s
+                           OR d.colour ILIKE %s OR s.storage_name ILIKE %s)
                     ORDER BY d.device_id
                     LIMIT 50
-                    """,
-                    tuple([f"%{q.strip()}%"] * 4)
-                )
-
+                """, (record_type, *([f"%{q.strip()}%"] * 4)))
                 results = cursor.fetchall()
-
-        return {
-            "search_query": q,
-            "total_results": len(results),
-            "devices": results
-        }
-
+        return {"search_query": q, "total_results": len(results), "devices": results}
     except psycopg.Error:
-        raise HTTPException(
-            status_code=503,
-            detail="Unable to search inventory"
-        )
+        raise HTTPException(status_code=503, detail="Unable to search inventory")
+
 
 @app.get("/devices/{device_id}")
-def get_device_details(device_id: int):
+def get_device_details(device_id: int, record_type: Literal["test", "real"] = "test"):
     try:
         with get_connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-
-                # Get device information
                 cursor.execute("""
-                    SELECT
-                        d.device_id,
-                        d.category,
-                        d.brand,
-                        d.model,
-                        d.colour,
-                        d.storage_capacity,
-                        d.device_condition,
-                        d.purchase_price,
-                        d.asking_price,
-                        d.status,
-                        s.storage_name
+                    SELECT d.device_id, d.category, d.brand, d.model,
+                           d.colour, d.storage_capacity, d.device_condition,
+                           d.purchase_price, d.asking_price, d.status,
+                           s.storage_name
                     FROM devices d
-                    LEFT JOIN storage_locations s
-                        ON d.storage_id = s.storage_id
-                    WHERE d.device_id = %s
-                """, (device_id,))
-
+                    LEFT JOIN storage_locations s ON d.storage_id = s.storage_id
+                    WHERE d.device_id = %s AND d.record_type = %s
+                """, (device_id, record_type))
                 device = cursor.fetchone()
-
                 if device is None:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="Device not found"
-                    )
-
-                # Get sale history
+                    raise HTTPException(status_code=404, detail="Device not found")
                 cursor.execute("""
-                    SELECT
-                        sa.sale_id,
-                        sa.sale_channel,
-                        sa.sale_status,
-                        sa.sold_at,
-                        si.sale_price,
-                        c.customer_name,
-                        c.shop_name
+                    SELECT sa.sale_id, sa.sale_channel, sa.sale_status,
+                           sa.sold_at, si.sale_price, c.customer_name, c.shop_name
                     FROM sale_items si
-                    JOIN sales sa
-                        ON si.sale_id = sa.sale_id
-                    LEFT JOIN customers c
-                        ON sa.customer_id = c.customer_id
-                    WHERE si.device_id = %s
+                    JOIN sales sa ON si.sale_id = sa.sale_id
+                    LEFT JOIN customers c ON sa.customer_id = c.customer_id
+                    WHERE si.device_id = %s AND sa.record_type = %s
                     ORDER BY sa.created_at DESC
-                """, (device_id,))
-
+                """, (device_id, record_type))
                 sales_history = cursor.fetchall()
-
-        return {
-            "device": device,
-            "sales_history": sales_history
-        }
-
+        return {"device": device, "sales_history": sales_history}
     except psycopg.Error:
-        raise HTTPException(
-            status_code=503,
-            detail="Unable to retrieve device details"
-        )
+        raise HTTPException(status_code=503, detail="Unable to retrieve device details")
+
 
 class DeviceMoveRequest(BaseModel):
     storage_id: int = Field(gt=0)
+
+class DeviceMoveRequest(BaseModel):
+    storage_id: int = Field(gt=0)
+    record_type: Literal["test", "real"] = "test"
 
 
 @app.patch("/devices/{device_id}/move")
@@ -419,15 +370,13 @@ SELECT d.storage_id, d.status,
                     detail="Device not found"
                 )
 
+
             old_storage_id, status, record_type, old_location = device
 
-            if record_type != "test":
+            if record_type != request.record_type:
                 raise HTTPException(
                     status_code=403,
-                    detail=(
-                        "Real business devices cannot be moved "
-                        "through the demo movement API."
-                    )
+                    detail="Device does not belong to the selected business mode."
                 )
 
             if status != "in_stock":
@@ -527,33 +476,24 @@ def get_storage_locations():
     return {"locations": locations}
 
 @app.get("/devices/{device_id}/movements")
-def get_device_movements(device_id: int):
+def get_device_movements(device_id: int, record_type: Literal["test", "real"] = "test"):
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT event_id, description, event_time
-                FROM device_events
-                WHERE device_id = %s
-                  AND event_type = 'moved'
-                ORDER BY event_time DESC
-                """,
-                (device_id,)
-            )
-
+            cur.execute("""
+                SELECT e.event_id, e.description, e.event_time
+                FROM device_events e
+                JOIN devices d ON d.device_id = e.device_id
+                WHERE e.device_id = %s AND d.record_type = %s
+                  AND e.event_type = 'moved'
+                ORDER BY e.event_time DESC
+            """, (device_id, record_type))
             movements = [
-                {
-                    "event_id": row[0],
-                    "description": row[1],
-                    "event_time": row[2].isoformat()
-                }
+                {"event_id": row[0], "description": row[1],
+                 "event_time": row[2].isoformat()}
                 for row in cur.fetchall()
             ]
+    return {"device_id": device_id, "movements": movements}
 
-    return {
-        "device_id": device_id,
-        "movements": movements
-    }
 
 @app.get("/product-categories")
 def get_product_categories():
@@ -649,6 +589,8 @@ async def protect_recalltech_api(request: Request, call_next):
         "/",
         "/health",
         "/auth/login",
+        "/auth/signup",
+        "/auth/2fa",
         "/auth/me",
         "/auth/logout",
         "/docs",
@@ -659,15 +601,18 @@ async def protect_recalltech_api(request: Request, call_next):
     if path in public_paths:
         return await call_next(request)
 
-    # Read authentication settings from the local .env.
+    # Siri / Apple Shortcuts cannot use the browser login cookie.
+    # /siri/voice checks its own secret key (RECALLTECH_SIRI_KEY) instead.
+    if path == "/siri/voice":
+        return await call_next(request)
+
+    # Any approved, active account may use RecallTech (owner or staff).
     settings = dotenv_values(
         Path(__file__).with_name(".env")
     )
-
-    username = settings.get("RECALLTECH_LOGIN_USER")
     secret = settings.get("RECALLTECH_AUTH_SECRET")
 
-    if not username or not secret:
+    if not secret:
         return JSONResponse(
             status_code=503,
             content={
@@ -675,7 +620,7 @@ async def protect_recalltech_api(request: Request, call_next):
             }
         )
 
-    # Verify the signed login session.
+    # Verify the signed login session (only issued after two-step login).
     token = request.cookies.get(COOKIE_NAME)
 
     authenticated_user = (
@@ -683,11 +628,7 @@ async def protect_recalltech_api(request: Request, call_next):
         if token else None
     )
 
-
-    if not authenticated_user or not hmac.compare_digest(
-        authenticated_user,
-        username
-    ):
+    if not authenticated_user:
         return JSONResponse(
             status_code=401,
             content={
@@ -696,8 +637,9 @@ async def protect_recalltech_api(request: Request, call_next):
             headers={"Cache-Control": "no-store"}
         )
 
-    # Check the session against PostgreSQL.
-    if not is_session_active(token, username):
+    # Check the session against PostgreSQL, and that the account is still
+    # active (a disabled account is locked out straight away).
+    if not is_session_active(token, authenticated_user) or not is_active_user(authenticated_user):
         return JSONResponse(
             status_code=401,
             content={
@@ -713,7 +655,11 @@ async def protect_recalltech_api(request: Request, call_next):
 async def check_request_origin(request: Request, call_next):
     protected_methods = {"POST", "PUT", "PATCH", "DELETE"}
 
-    if request.method in protected_methods:
+    if request.method in protected_methods and not (
+        # Shortcuts sends no Origin header; the route needs the Siri key.
+        request.url.path.rstrip("/") == "/siri/voice"
+        and request.headers.get("origin") is None
+    ):
 
         settings = dotenv_values(
             Path(__file__).with_name(".env")

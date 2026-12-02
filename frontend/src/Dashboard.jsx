@@ -1,7 +1,7 @@
 import DevicePhoto from './DevicePhoto'
 import './RecallTechDashboard.css'
 
-import FinancialOverview from './FinancialOverview'
+import UnifiedFinancialOverview from './UnifiedFinancialOverview'
 
 
 // RecallTech dashboard: presentation only. Numbers come from the devices prop.
@@ -38,7 +38,7 @@ function Metric({ label, value, note, icon, tone }) {
   )
 }
 
-export default function Dashboard({ devices = [], loading = false, error = '', onNavigate }) {
+export default function Dashboard({ devices = [], loading = false, error = '', onNavigate, onRefresh, recordType = 'test' }) {
   const available = devices.filter(device => device.status === 'in_stock')
   const sold = devices.filter(device => device.status === 'sold')
   const reserved = devices.filter(device => device.status === 'reserved')
@@ -89,7 +89,7 @@ export default function Dashboard({ devices = [], loading = false, error = '', o
         <Metric label="Devices sold" value={sold.length} note="Marked as sold" icon="check" tone="green"/>
         <Metric label="Reserved" value={reserved.length} note="Awaiting completion" icon="receipt" tone="amber"/>
       </section>
-       <FinancialOverview />
+       <UnifiedFinancialOverview recordType={recordType} onRefresh={onRefresh} />
 
       <div className="rtd-content-grid">
         <section className="rtd-panel rtd-stock-panel">

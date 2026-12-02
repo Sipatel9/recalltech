@@ -2,6 +2,10 @@ import { useState } from 'react'
 import DevicePhoto from './DevicePhoto'
 import './RecordSalePremium.css'
 import DemoInvoiceHistory from './DemoInvoiceHistory'
+import RealSalesHistory from './RealSalesHistory'
+
+import './RecallTechRecordSaleRefinement.css'
+
 
 const formatMoney = amount =>
   new Intl.NumberFormat('en-GB', {
@@ -12,15 +16,17 @@ const formatMoney = amount =>
 const hasSelected = (selected, id) =>
   Object.prototype.hasOwnProperty.call(selected, id)
 
-export default function RecordSale({ devices = [], onSaved }) {
+export default function RecordSale({ devices = [], onSaved, recordType = 'test' }) {
   const [customerName, setCustomerName] = useState('')
   const [customerType, setCustomerType] = useState('shopkeeper')
   const [shopName, setShopName] = useState('')
+  const [billingAddress, setBillingAddress] = useState('')
   const [channel, setChannel] = useState('shopkeeper')
   const [selected, setSelected] = useState({})
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('')
+  const [lastRecordedSaleId, setLastRecordedSaleId] = useState(null)
   const [deviceSearch, setDeviceSearch] = useState('')
 
   const available = devices.filter(device => device.status === 'in_stock')
@@ -110,14 +116,19 @@ export default function RecordSale({ devices = [], onSaved }) {
       const response = await fetch('/api/sales', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        
         body: JSON.stringify({
-          customer_name: customerName.trim(),
-          customer_type: customerType,
-          shop_name: customerType === 'shopkeeper'
-            ? shopName.trim() || null
-            : null,
-          sale_channel: channel,
-          items
+        record_type: recordType,
+        customer_name: customerName.trim(),
+         customer_type: customerType,
+         shop_name: customerType === 'shopkeeper'
+          ? shopName.trim() || null
+           : null,
+         billing_address: recordType === 'real'
+         ? billingAddress.trim() || null
+         : null,
+         sale_channel: channel,
+         items
         })
       })
 
@@ -132,11 +143,13 @@ export default function RecordSale({ devices = [], onSaved }) {
       }
 
       setMessage(`Sale #${data.sale_id} recorded successfully!`)
+      setLastRecordedSaleId(data.sale_id)
       setMessageType('success')
       setCustomerName('')
       setShopName('')
-      setSelected({})
-      setDeviceSearch('')
+      setBillingAddress('')
+       setSelected({})
+       setDeviceSearch('')
       onSaved?.()
     } catch (error) {
       setMessage(error.message || 'Unable to record sale.')
@@ -232,7 +245,23 @@ export default function RecordSale({ devices = [], onSaved }) {
                     />
                   </label>
                 )}
+                {recordType === 'real' && (
                 <label className="rs-field">
+                  <span>
+                  Customer Billing Address
+                 <span className="rs-optional"> (optional for now)</span>
+                 </span>
+                 <input
+                 type="text"
+                 value={billingAddress}
+                 onChange={e => setBillingAddress(e.target.value)}
+                 placeholder="Street address, town, postcode"
+                 autoComplete="street-address"
+                 disabled={saving}
+                 />
+                </label>
+                 )}
+                  <label className="rs-field">
                   <span>Sales channel</span>
                   <select
                     value={channel}
@@ -391,7 +420,10 @@ export default function RecordSale({ devices = [], onSaved }) {
           </aside>
         </div>
       </form>
-      <DemoInvoiceHistory />
+      {recordType === 'test' && <DemoInvoiceHistory />}
+      {recordType === 'real' && (
+  <RealSalesHistory refreshToken={lastRecordedSaleId} />
+)}
     </section>
   )
 }

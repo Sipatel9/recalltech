@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 
-export default function MovementHistory({ deviceId }) {
+export default function MovementHistory({ deviceId, recordType = 'test' }) {
   const [movements, setMovements] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -15,7 +15,7 @@ export default function MovementHistory({ deviceId }) {
 
       try {
         const response = await fetch(
-          `/api/devices/${deviceId}/movements`,
+          `/api/devices/${deviceId}/movements?record_type=${encodeURIComponent(recordType)}`,
           { signal: controller.signal }
         )
 
@@ -42,7 +42,7 @@ export default function MovementHistory({ deviceId }) {
     loadMovements()
 
     return () => controller.abort()
-  }, [deviceId])
+  }, [deviceId, recordType])
 
   return (
     <section className="movement-history">
