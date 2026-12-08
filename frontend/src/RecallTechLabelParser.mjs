@@ -41,7 +41,25 @@ function findModel(text) {
   }
   // Longest match keeps 'Pro Max' rather than just 'Pro'.
   matches.sort((a, b) => b.model.length - a.model.length)
-  return matches[0] || null
+  if (matches[0]) return matches[0]
+  return findSamsungModelCode(text)
+}
+
+// Samsung boxes print a model CODE ("SM-S948B/DS") rather than the marketing
+// name. Used only when no named model was found. OCR often reads the letter
+// after "SM-" as the digit 5, so S/5 is accepted in that one position.
+function findSamsungModelCode(text) {
+  const re = /\b[S5]M\s*[-\u2013]?\s*([A-Z5])(\d{3,4})([A-Z]{0,2})(?:\s*\/\s*[A-Z]{1,3})?\b/g
+  const codes = []
+  for (const m of text.toUpperCase().matchAll(re)) {
+    const series = m[1] === '5' ? 'S' : m[1]
+    codes.push({ series, code: `SM-${series}${m[2]}${m[3]}` })
+  }
+  const distinct = [...new Set(codes.map(c => c.code))]
+  if (distinct.length !== 1) return null
+  const series = codes[0].series
+  const category = ['X', 'T', 'P'].includes(series) ? 'tablet' : ['R', 'L'].includes(series) ? '' : 'phone'
+  return { brand: 'Samsung', category, model: distinct[0] }
 }
 
 function findCapacity(lines) {
@@ -85,6 +103,12 @@ const colours = [
   'Sierra Blue', 'Pacific Blue', 'Alpine Green', 'Deep Purple', 'Dark Purple', 'Rose Gold',
   'Space Black', 'Space Grey', 'Space Gray', 'Cosmic Orange', 'Cloud White',
   'Midnight Green', 'Titanium Gray', 'Titanium Grey', 'Graphite', 'Starlight',
+  // Samsung colour names
+  'Titanium Black', 'Titanium Violet', 'Titanium Yellow', 'Titanium Silverblue',
+  'Titanium Silver', 'Titanium Jetblack', 'Titanium Whitesilver', 'Titanium Blue',
+  'Phantom Black', 'Phantom Silver', 'Onyx Black', 'Marble Grey', 'Marble Gray',
+  'Cobalt Violet', 'Amber Yellow', 'Jade Green', 'Icyblue', 'Icy Blue', 'Navy',
+  'Silver Shadow', 'Mint Green', 'Light Blue', 'Lavender', 'Cream',
   'Midnight', 'Ultramarine', 'Obsidian', 'Porcelain', 'Hazel', 'Mint', 'Teal',
   'Silver', 'Gold', 'Purple', 'Green', 'Yellow', 'Orange', 'Pink',
   'Black', 'White', 'Blue', 'Gray', 'Grey', 'Red'
@@ -170,7 +194,7 @@ export function parseBoxLabel(rawText) {
   const serial = findSerial(lines)
   const capacity = findCapacity(lines)
   const details = {
-    ...(model ? { category: model.category, brand: model.brand, model: model.model } : {}),
+    ...(model ? { ...(model.category ? { category: model.category } : {}), brand: model.brand, model: model.model } : {}),
     colour: findColour(lines),
     storage_capacity: capacity.value,
     imei: imei.value,

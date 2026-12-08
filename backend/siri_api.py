@@ -6,6 +6,8 @@ from conversation_v3 import resolve_followup, answer_inventory
 from conversation_v4 import clarify_before_lookup, clarify_unhandled_question
 
 import hmac
+import assistant_brain
+import assistant_voice
 import re
 from decimal import Decimal
 from datetime import datetime
@@ -92,6 +94,9 @@ left now sell sold sale sales bought buy buyer who
 where when price prices cost paid money make made
 revenue total list details information registered
 to of from about and
+its it location locations located locate where's whereabouts stored kept
+keep placed place position sitting storage shelf box drawer
+tell give know want need ok okay thanks thank yes kindly
 """.split())
 
 
@@ -165,8 +170,27 @@ def answer_stock_list(request_info, record_type):
 
 @router.post("/ask")
 def ask_siri(request: SiriQuestion):
-    context = {}
+    return _answer_question(request, voice=False)
+
+
+def _answer_question(request: SiriQuestion, voice: bool = False):
+    context = {"voice": voice}
     result = _ask_siri_core(request, context)
+    # Assistant Brain: turn a generic "not sure" reply into a useful one.
+    try:
+        result = assistant_brain.improve_fallback(
+            result, request.question, request.record_type, request.previous_question
+        )
+    except Exception:
+        pass
+    # Assistant Voice: say the same answer in a natural, chatty way
+    # (only when switched on; facts are checked and never changed).
+    try:
+        result = assistant_voice.make_natural(
+            result, request.question, request.record_type, voice=voice
+        )
+    except Exception:
+        pass
     # V9: return the fully resolved question ("who bought samsung s24") so the
     # chat can send it back as previous_question for the next follow-up.
     if isinstance(result, dict) and context.get("resolved_question"):
@@ -180,6 +204,24 @@ def _ask_siri_core(request: SiriQuestion, context: dict):
     clean_question, clean_previous, device_words, has_records = repair_spelling(
         request.question, request.previous_question, request.record_type
     )
+
+    # Assistant Brain: understands devices, customers, sales and invoices in
+    # one place (spelling, "it/its/his", follow-ups). Returns None when the
+    # question is for the handlers below (money totals, rankings, deals...).
+    brain_answer = None
+    for attempt in dict.fromkeys([request.question, clean_question]):
+        try:
+            brain_answer = assistant_brain.answer(
+                attempt, request.record_type, request.previous_question,
+                voice=bool(context.get("voice")),
+            )
+        except Exception:
+            brain_answer = None
+        if brain_answer is not None:
+            break
+    if brain_answer is not None:
+        context["resolved_question"] = brain_answer.pop("resolved_question", None) or clean_question
+        return brain_answer
 
     # Use question-only context to interpret narrow finance follow-ups.
     question = resolve_followup(clean_question, clean_previous)
@@ -554,18 +596,26 @@ def _ask_siri_core(request: SiriQuestion, context: dict):
         }
 
     # Storage location questions
-    if re.search(r"\b(where|location|shelf|stored)\b", question):
+    if re.search(r"\b(where|wheres|location|locations|located|shelf|stored|kept)\b", question):
         descriptions = []
+        # Devices still in stock first - that is what someone is looking for.
+        ordered = sorted(matching, key=lambda d: d["status"] != "in_stock")
 
-        for device in matching[:5]:
-            location = device.get("storage_name") or "unknown"
-            status = device["status"].replace("_", " ")
-
-            descriptions.append(
-                f"{device_name(device)}, device "
-                f"{device['device_id']}, status {status}, "
-                f"last recorded location {location}"
-            )
+        for device in ordered[:5]:
+            label = ", ".join(str(v) for v in [device_name(device), device.get("storage_capacity"), device.get("colour")] if v)
+            location = device.get("storage_name")
+            if device["status"] == "in_stock":
+                if location:
+                    descriptions.append(f"{label} (device {device['device_id']}) is in {location}")
+                else:
+                    descriptions.append(
+                        f"{label} (device {device['device_id']}) is in stock, but no storage "
+                        "location has been recorded for it yet. You can set one in Inventory"
+                    )
+            else:
+                status = device["status"].replace("_", " ")
+                where = f", last recorded in {location}" if location else ""
+                descriptions.append(f"{label} (device {device['device_id']}) is {status}{where}")
 
         return {"answer": ". ".join(descriptions) + "."}
 
@@ -596,7 +646,7 @@ def _ask_siri_core(request: SiriQuestion, context: dict):
 
 
         if sold:
-            answer += f" Another {len(sold)} are marked as sold."
+            answer += f" Another {len(sold)} {'is' if len(sold) == 1 else 'are'} marked as sold."
 
         return {"answer": answer}
 
@@ -648,8 +698,9 @@ def siri_voice(
     ):
         raise HTTPException(status_code=401, detail="Wrong Siri key.")
 
-    result = ask_siri(
-        SiriQuestion(question=body.question, record_type=body.record_type)
+    result = _answer_question(
+        SiriQuestion(question=body.question, record_type=body.record_type),
+        voice=True,
     )
 
     answer = result.get("answer") if isinstance(result, dict) else None

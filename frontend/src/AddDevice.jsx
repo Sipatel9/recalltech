@@ -4,6 +4,8 @@ import { createWorker } from 'tesseract.js'
 import { parseBoxLabel, mergeLabelPasses } from './RecallTechLabelParser.mjs'
 import { enhancedLabelCanvas } from './RecallTechOCRImage.mjs'
 import { extractElectronicsLabelEvidence } from './RecallTechElectronicsLabel.mjs'
+import { findAllBarcodesInFile, suggestBarcodeMeanings } from './RecallTechMultiBarcode.mjs'
+import BarcodeFindings from './RecallTechBarcodeFindings.jsx'
 import CameraCapture from './CameraCapture'
 import UniversalBarcodeScanner from './UniversalBarcodeScanner'
 import './AddDevice.css'
@@ -57,6 +59,9 @@ export default function AddDevice({ onSaved, recordType = "test" }) {
   const [scanWarnings, setScanWarnings] = useState([])
   const [scanFields, setScanFields] = useState([])
   const [reviewCandidates, setReviewCandidates] = useState({ storage_capacity: [], serial_number: [] })
+  // Barcodes read from the Camera Scan photo (IMEI, serial, product code...).
+  const [cameraBarcodes, setCameraBarcodes] = useState([])
+  const [cameraBarcodesKey, setCameraBarcodesKey] = useState(0)
   const [electronicsEvidence, setElectronicsEvidence] = useState(null)
 
 const [categories, setCategories] = useState([])
@@ -258,6 +263,11 @@ async function createNewCategory() {
       })
       setShowForm(true)
       setMessage('Product barcode copied into Notes for review. No product details were guessed.')
+    } else if (field === 'note') {
+      // e.g. "IMEI 2: ..." from a multi-barcode photo - kept as editable text.
+      setDevice(previous => ({ ...previous, notes: previous.notes.includes(value) ? previous.notes : [previous.notes, value].filter(Boolean).join('\n') }))
+      setShowForm(true)
+      setMessage('Added to Notes. Check it against the printed label before saving.')
     } else {
       setMessage('Barcode recognised but its meaning is unknown. Check the product label before using it.')
     }
@@ -312,6 +322,19 @@ async function processPhoto(file, options = {}) {
   setMessage('Reading device label...')
   setReviewCandidates({ storage_capacity: [], serial_number: [] })
 
+  // Camera Scan: read every barcode on the same photo while the text is read
+  // (runs in a background worker). The barcode scanner panel already does
+  // this itself, so it passes deferImei and is skipped here.
+  setCameraBarcodes([])
+  const barcodePromise = options.deferImei ? null : findAllBarcodesInFile(file).catch(() => [])
+  async function showCameraBarcodes() {
+    if (!barcodePromise) return []
+    const list = suggestBarcodeMeanings(await barcodePromise)
+    setCameraBarcodes(list)
+    setCameraBarcodesKey(k => k + 1)
+    return list
+  }
+
   let worker = null
 
   try {
@@ -337,6 +360,14 @@ async function processPhoto(file, options = {}) {
     }
 
     if (!originalText.trim() && !enhancedText.trim()) {
+      const barcodes = await showCameraBarcodes()
+      if (barcodes.length) {
+        setMessage(`No readable text, but ${barcodes.length} barcode${barcodes.length === 1 ? '' : 's'} found below. Check them against the label.`)
+        setScanWarnings([])
+        setScanFields([])
+        setShowForm(true)
+        return
+      }
       setMessage('No readable text found. Photograph the small printed label closely, in good light, and try again.')
       setScanWarnings([])
       setScanFields([])
@@ -369,10 +400,24 @@ async function processPhoto(file, options = {}) {
     const missing = ['imei', 'serial_number', 'storage_capacity', 'colour']
       .filter(key => !details[key])
       .map(key => displayedNames[key])
+    // Barcodes are far more reliable than reading tiny printed digits.
+    const barcodes = await showCameraBarcodes()
+    const barcodeImei = barcodes.some(b => b.kind === 'imei')
+    const barcodeSerial = barcodes.find(b => b.kind === 'serial_number' && b.primary)?.text || ''
+    const serialChoices = parsed.reviewCandidates?.serial_number || []
+    const barcodeNotes = []
+    if (barcodes.length) barcodeNotes.push(`${barcodes.length} barcode${barcodes.length === 1 ? '' : 's'} read from the label — see "barcodes found" below.`)
+    if (barcodeSerial && serialChoices.includes(barcodeSerial)) {
+      barcodeNotes.push(`The serial barcode confirms ${barcodeSerial} (one of the two text readings).`)
+    }
+    const stillMissing = missing.filter(label =>
+      !(label === 'IMEI' && barcodeImei) && !(label === 'serial number' && barcodeSerial))
+
     setScanFields(identified)
     setScanWarnings([
       ...parsed.warnings,
-      ...(missing.length ? [`Review or manually enter: ${missing.join(', ')}.`] : []),
+      ...barcodeNotes,
+      ...(stillMissing.length ? [`Review or manually enter: ${stillMissing.join(', ')}.`] : []),
       'Verify the IMEI, serial number, colour and storage against the actual label before saving.'
     ])
 
@@ -407,9 +452,16 @@ async function processPhoto(file, options = {}) {
   } catch (error) {
     console.error('RecallTech OCR error:', error)
 
-    setMessage(
-      'Scan failed: ' + (error.message || 'Unknown error')
-    )
+    // Text reading failed, but the barcodes may still have been read.
+    const barcodes = await showCameraBarcodes().catch(() => [])
+    if (barcodes.length) {
+      setShowForm(true)
+      setMessage(`Text reading failed, but ${barcodes.length} barcode${barcodes.length === 1 ? '' : 's'} found below. Check them against the label.`)
+    } else {
+      setMessage(
+        'Scan failed: ' + (error.message || 'Unknown error')
+      )
+    }
 
   } finally {
     if (worker) {
@@ -587,6 +639,11 @@ async function processPhoto(file, options = {}) {
       <UniversalBarcodeScanner onUseIdentifier={onBarcodeConfirmed} onPhotoForOCR={(file) => processPhoto(file, { deferImei: true })} disabled={reading || saving} />
 
       {message && <p role="status">{message}</p>}
+
+      {mode === 'camera' && cameraBarcodes.length > 0 && (
+        <BarcodeFindings key={cameraBarcodesKey} found={cameraBarcodes} onUseIdentifier={onBarcodeConfirmed}
+          disabled={saving} title={`Barcodes found on this label (${cameraBarcodes.length}) — check each against the box`} />
+      )}
 
       {mode === 'camera' && scanWarnings.length > 0 && (
         <div className="rt-scanner-review" role="status" style={{

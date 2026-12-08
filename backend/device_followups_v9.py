@@ -21,7 +21,7 @@ from smart_search import PRODUCT_WORDS
 _PRONOUN = re.compile(
     r"\b(?:that one|this one|the same one|same one|that phone|this phone|"
     r"the phone|that device|this device|the device|that tablet|that laptop|"
-    r"it|them|those|they|"
+    r"its|it|them|those|they|"
     # bare "that"/"this", but not "this month", "that week", "that is great"
     r"(?:that|this)(?!\s+(?:week|month|year|morning|afternoon|evening|time|"
     r"is|was|was|are|will|would|sounds|works|helps|makes|one)\b))\b"

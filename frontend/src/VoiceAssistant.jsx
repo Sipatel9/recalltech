@@ -191,7 +191,11 @@ export default function VoiceAssistant({ recordType = 'test' }) {
       const assistantMessage = newMessage('assistant', answer, {
         invoice_action: data.invoice_action || null,
         invoice: data.invoice || null,
-        invoices: Array.isArray(data.invoices) ? data.invoices : []
+        invoices: Array.isArray(data.invoices) ? data.invoices : [],
+        // Assistant Brain: a direct download link (invoice found or just issued).
+        download_invoice: data.download_invoice && data.download_invoice.record_type === recordType
+          ? data.download_invoice
+          : null
       })
       if (data.invoice_action === 'confirm' && data.invoice) {
         pendingInvoiceRef.current = { invoice: data.invoice, messageId: assistantMessage.id }

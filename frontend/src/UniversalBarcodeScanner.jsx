@@ -2,79 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { BrowserMultiFormatReader } from '@zxing/browser'
 import './UniversalBarcodeScanner.css'
 import './RecallTechCatalogLookup.css'
-
-// Use bounded, in-memory image variants to help ZXing with small printed barcodes.
-// Never modifies the source photo or uploads it anywhere.
-async function scanSmallBarcodes(file) {
-  const reader = new BrowserMultiFormatReader()
-  async function decode(url) {
-    const result = await reader.decodeFromImageUrl(url)
-    const value = result.getText()?.trim()
-    if (!value) throw new Error('Empty barcode')
-    return result
-  }
-
-  const originalUrl = URL.createObjectURL(file)
-  try {
-    // Always try the unchanged file first: fast, and avoids needless reprocessing.
-    try { return await decode(originalUrl) } catch (_) { /* Try photo variants. */ }
-
-    const img = new Image()
-    await new Promise((resolve, reject) => {
-      img.onload = resolve
-      img.onerror = () => reject(new Error('Cannot open this photograph'))
-      img.src = originalUrl
-    })
-    const w = img.naturalWidth, h = img.naturalHeight
-    if (!w || !h) throw new Error('Empty photograph')
-    // Crop zones include the full barcode width where possible; skip huge canvases.
-    const regions = [
-      [0, 0.10, 1, 0.65],    // box label in upper/middle portion
-      [0, 0.34, 1, 0.55],    // barcode row in central portion
-      [0, 0.55, 1, 0.45],    // lower portion
-      [0, 0, 0.68, 0.80],   // left-side label
-      [0.32, 0, 0.68, 0.80] // right-side label
-    ]
-    // First try clean, enlarged crops, then high-contrast full-width label crops.
-    for (let i = 0; i < regions.length + 2; i++) {
-      const contrast = i >= regions.length
-      const region = regions[contrast ? i - regions.length : i]
-      const [rx, ry, rw, rh] = region
-      const sw = Math.max(1, Math.floor(w * rw))
-      const sh = Math.max(1, Math.floor(h * rh))
-      const targetScale = Math.min(2.5, 2200 / sw, 2200 / sh)
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(sw * targetScale))
-      canvas.height = Math.max(1, Math.round(sh * targetScale))
-      const ctx = canvas.getContext('2d', { willReadFrequently: contrast })
-      if (!ctx) continue
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(img, Math.round(w * rx), Math.round(h * ry), sw, sh, 0, 0, canvas.width, canvas.height)
-      if (contrast) {
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
-        const data = pixels.data
-        for (let k = 0; k < data.length; k += 4) {
-          const gray = 0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]
-          const value = Math.max(0, Math.min(255, (gray - 128) * 1.65 + 128))
-          data[k] = data[k + 1] = data[k + 2] = value
-        }
-        ctx.putImageData(pixels, 0, 0)
-      }
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-      // Release each intermediate image immediately; mobile memory is limited.
-      canvas.width = canvas.height = 0
-      if (!blob) continue
-      const url = URL.createObjectURL(blob)
-      try { return await decode(url) }
-      catch (_) { /* Continue with the next crop. */ }
-      finally { URL.revokeObjectURL(url) }
-    }
-    throw new Error('No decodable barcode in photo')
-  } finally {
-    URL.revokeObjectURL(originalUrl)
-  }
-}
+import { findAllBarcodesInFile, findAllBarcodesInVideoFrame, suggestBarcodeMeanings } from './RecallTechMultiBarcode.mjs'
+import BarcodeFindings from './RecallTechBarcodeFindings.jsx'
 
 // A barcode is an identifier, NOT proof of authenticity or a product catalogue.
 function checkImei(value) {
@@ -113,8 +42,17 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
   const [readPrintedLabel, setReadPrintedLabel] = useState(true)
   const [photoResult, setPhotoResult] = useState('')
   const [ocrImeiCandidate, setOcrImeiCandidate] = useState('')
+  // Every barcode read from one photo (IMEI 1, IMEI 2, serial, product code...).
+  const [found, setFound] = useState([])
+  const [foundKey, setFoundKey] = useState(0)
+  // Live camera: count how often each code is seen; show it after 2 sightings.
+  const liveSightingsRef = useRef(new Map())
+  const snapshotTimerRef = useRef(null)
+  const snapshotBusyRef = useRef(false)
 
   function stop() {
+    clearInterval(snapshotTimerRef.current)
+    snapshotTimerRef.current = null
     controlsRef.current?.stop()
     controlsRef.current = null
     readerRef.current = null
@@ -124,9 +62,32 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
     setActive(false)
   }
   useEffect(() => () => {
+    clearInterval(snapshotTimerRef.current)
     controlsRef.current?.stop()
     videoRef.current?.srcObject?.getTracks?.().forEach(track => track.stop())
   }, [])
+
+  function showFound(list) {
+    setFound(list)
+    setFoundKey(k => k + 1)
+  }
+
+  // Live camera keeps scanning: each barcode the camera passes over is added
+  // to the list once it has been read twice (filters one-off misreads).
+  function liveHit(value, type, weight = 1) {
+    const cleaned = String(value ?? '').trim()
+    if (!cleaned) return
+    const map = liveSightingsRef.current
+    const entry = map.get(cleaned) || { text: cleaned, format: type, count: 0, order: map.size }
+    const before = entry.count
+    entry.count += weight
+    map.set(cleaned, entry)
+    if (before < 2 && entry.count >= 2) {
+      const confirmed = [...map.values()].filter(e => e.count >= 2).sort((a, b) => a.order - b.order)
+      setFound(suggestBarcodeMeanings(confirmed.map(({ text, format }) => ({ text, format }))))
+      setPhotoResult(`Live scan: ${confirmed.length} barcode${confirmed.length === 1 ? '' : 's'} found. Move slowly over the other barcodes, then press Stop.`)
+    }
+  }
 
   function accept(value, type) {
     const cleaned = String(value ?? '').trim()
@@ -148,14 +109,33 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
       return
     }
     setBusy(true)
+    setRawValue('')
+    setFound([])
+    setFoundKey(k => k + 1)
+    liveSightingsRef.current = new Map()
+    setPhotoResult('Live scan: point the camera at a barcode, then move slowly over each one.')
     try {
       const reader = new BrowserMultiFormatReader()
       readerRef.current = reader
-      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
-        if (result) accept(result.getText(), String(result.getBarcodeFormat()))
+      // Ask for HD video: small IMEI barcodes need the extra detail.
+      const constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }
+      const controls = await reader.decodeFromConstraints(constraints, videoRef.current, (result) => {
+        if (result) liveHit(result.getText(), String(result.getBarcodeFormat()))
       })
       controlsRef.current = controls
       setActive(true)
+      // Every few seconds, also read ALL barcodes in the current frame in the
+      // background, so pointing the camera at the label is enough.
+      // (The snapshot scan already requires two strip sightings itself.)
+      snapshotTimerRef.current = setInterval(async () => {
+        if (snapshotBusyRef.current || !videoRef.current) return
+        snapshotBusyRef.current = true
+        try {
+          const hits = await findAllBarcodesInVideoFrame(videoRef.current)
+          for (const hit of hits) liveHit(hit.text, hit.format, 2)
+        } catch (_) { /* keep live scanning */ }
+        finally { snapshotBusyRef.current = false }
+      }, 2500)
     } catch (e) {
       stop()
       setError(`Cannot start barcode camera: ${e.message || 'Unknown error'}`)
@@ -178,14 +158,25 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
     setAssignment('')
     setCatalog(null)
     setCatalogError('')
+    setFound([])
     let barcodeFound = false
+    let imeiFromBarcode = false
+    setPhotoResult('Reading every barcode on the label… (a few seconds)')
     try {
-      const result = await scanSmallBarcodes(file)
-      accept(result.getText(), String(result.getBarcodeFormat()))
+      const all = suggestBarcodeMeanings(await findAllBarcodesInFile(file))
+      if (!all.length) throw new Error('No barcode')
       barcodeFound = true
+      imeiFromBarcode = all.some(b => b.kind === 'imei')
+      if (all.length === 1) {
+        accept(all[0].text, all[0].format)
+      } else {
+        showFound(all)
+      }
+      setPhotoResult(`Found ${all.length} barcode${all.length === 1 ? '' : 's'}. Check each one against the printed label below.`)
     } catch (_) {
-      // OCR still runs, even if no barcode can be decoded from any crop.
-      setError('No supported barcode decoded after trying enhanced image regions. Printed-label OCR may still find details.')
+      // OCR still runs, even if no barcode can be decoded.
+      setPhotoResult('')
+      setError('No barcode could be read from this photo. Tip: use a phone camera, hold it 10–15 cm from the label so the barcodes fill the screen, avoid glare, and keep it steady. Printed-label reading may still find details.')
     }
 
     if (readPrintedLabel && onPhotoForOCR) {
@@ -194,7 +185,7 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
         const ocr = await onPhotoForOCR(file)
         // OCR is not barcode decoding. Only show an explicitly labelled,
         // checksum-valid IMEI when the barcode itself was NOT decoded.
-        if (!barcodeFound && checkImei(String(ocr?.imeiCandidate || ''))) {
+        if (!imeiFromBarcode && checkImei(String(ocr?.imeiCandidate || ''))) {
           setOcrImeiCandidate(ocr.imeiCandidate)
           setError('Barcode not decoded. A valid IMEI candidate was read from printed text; verify it below.')
           setPhotoResult('Printed-label OCR finished. IMEI candidate needs your confirmation.')
@@ -206,7 +197,7 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
         console.warn('RecallTech one-photo OCR error:', e)
       }
     } else if (barcodeFound) {
-      setPhotoResult('Barcode decoded. Check the printed label before confirming its meaning.')
+      setPhotoResult('Barcodes read. Check each one against the printed label before using it.')
     }
     setBusy(false)
   }
@@ -276,6 +267,7 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
       <label className="rt-ubs__wedge">Hardware scanner or manual barcode input
         <div className="rt-ubs__wedge-row"><input type="text" inputMode="text" autoComplete="off" value={hardwareValue} onChange={e => setHardwareValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); accept(hardwareValue, 'Scanner / manual'); setHardwareValue('') } }} placeholder="Click here, scan with Tera, then press Enter" disabled={disabled || busy}/><button type="button" onClick={() => { accept(hardwareValue, 'Scanner / manual'); setHardwareValue('') }} disabled={!hardwareValue.trim() || disabled || busy}>Read code</button></div>
       </label>
+      <p className="rt-ubs__tip">Phone boxes: hold the phone 10–15 cm from the label so the barcodes fill the screen. IMEI and serial barcodes are read automatically.</p>
       {busy && <p role="status">Reading barcode…</p>}
       {error && <p role="alert" className="rt-ubs__error">{error}</p>}
       {ocrImeiCandidate && <div className="rt-ubs__review" aria-label="IMEI recovered from printed label">
@@ -290,6 +282,9 @@ export default function UniversalBarcodeScanner({ onUseIdentifier, onPhotoForOCR
           setError('')
         }}>Use printed IMEI after checking the box</button>
       </div>}
+      {found.length > 0 && <BarcodeFindings key={foundKey} found={found} disabled={disabled}
+        onUseIdentifier={onUseIdentifier}
+        onFindProduct={b => { stop(); setRawValue(b.text); setFormat(b.format); setAssignment('') }} />}
       {rawValue && <div className="rt-ubs__review">
         <strong>Barcode decoded — review before using</strong>
         <div className="rt-ubs__value">{rawValue}</div>
