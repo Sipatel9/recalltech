@@ -109,6 +109,8 @@ CONTRACTIONS = {
     "galaxys": "galaxy", "macbooks": "macbook",
 }
 
+MODEL_WORDS = {"pro", "max", "plus", "ultra", "mini", "fold", "flip", "lite", "fe", "se", "edge", "neo", "note"}
+
 NUMBER_WORDS = {
     "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
     "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13",
@@ -207,9 +209,12 @@ def _closest(word, vocab):
         return None
     limit = 1 if len(word) <= 6 else 2
     best, best_d = None, limit + 1
-    for v in vocab:
+    digits = re.sub(r"\D", "", word)
+    for v in sorted(vocab):
         if v[0] != word[0] and not (len(word) > 5 and v[1:2] == word[1:2]):
             continue
+        if re.sub(r"\D", "", v) != digits:
+            continue   # never change a model number: iphone14 is not iphone15
         d = _lev(word, v, limit)
         if d < best_d or (d == best_d and best is not None and len(v) > len(best)):
             best, best_d = v, d
@@ -357,6 +362,7 @@ class Brain:
     def clean(self, question):
         q = _plain(question)
         q = re.sub(r"£\s*\d[\d,]*(?:\s\d\d)?", " ", q)  # money amounts are not models
+        q = re.sub(r"\b(today|yesterday|week|month|year)s\b", r"\1", q)  # "todays profit"
         words = []
         raw_words = q.split()
         for i, w in enumerate(raw_words):
@@ -457,6 +463,10 @@ class Brain:
                     and not toks[i - 1].isdigit() and toks[i - 1] + w not in self.device_vocab \
                     and w not in self.device_vocab:
                 missing.append(toks[i - 1] + " " + w)
+        for w in toks:
+            if w in MODEL_WORDS and w not in self.device_vocab:
+                missing.append(" ".join(t for t in toks if t in self.device_vocab or t in MODEL_WORDS or t == w))
+                break
         if missing and terms:
             u.device_missing = list(dict.fromkeys(missing))
             return
@@ -531,6 +541,8 @@ class Brain:
             return "yes"
         if NO.match(q):
             return "no"
+        if re.fullmatch(r"(?:(?:yo|hey|hi|hello|oi) )?(?:yo|sup|wassup|whats up|what is up|whats good|what is good|how are you|how are u|how r u|you alright|you ok|alright)(?: (?:mate|bro|recalltech|siri))?", q):
+            return "greeting"
         if re.fullmatch(r"(?:hi|hello|hey|hiya|salam|salaam|assalam(?:u)? ?(?:o )?alaikum|asalamualaikum|good (?:morning|afternoon|evening))(?: (?:there|recalltech|siri|mate|bro))?", q):
             return "greeting"
         if re.search(r"\b(owe|owes|owing|unpaid|outstanding|debt|debts|credit|pending payment)\b", q):
@@ -543,7 +555,7 @@ class Brain:
             if re.search(r"\b(issue|issued|create|generate|raise|make|prepare|new)\b", q) and not re.search(r"\b(already|existing)\b", q):
                 return "invoice_issue"
             return "invoice"
-        if re.search(r"\b(who|whom|whose)\b.*\b(buy|bought|sold|sell|purchased|customer|buyer|took|taken|got|has it|have it)\b|\bto whom\b|\bsold (?:it |this |that )?to\b|\bbuyer\b|\bwho is the customer\b", q) and not RANKING.search(q):
+        if re.search(r"\b(who|whom|whose)\b.*\b(buy|bought|sold|sell|purchased|customer|buyer|took|taken|got|has it|have it|go|went|gone)\b|\bwhich (?:shop|customer|buyer|person|client)\b|\bto whom\b|\bsold (?:it |this |that )?to\b|\bbuyer\b|\bwho is the customer\b", q) and not RANKING.search(q):
             return "buyer"
         if re.search(r"\bwhat (?:did|has|have)\b.*\b(buy|bought|purchase|purchased|take|taken)\b|\b(purchases|purchase history|buying history|bought from me)\b", q):
             return "customer_bought"
@@ -590,9 +602,13 @@ class Brain:
             u.sale_id = int(m.group(1))
         self.find_devices(q, u)
         self.find_customer(q, u)
-        if u.customer and u.devices and not u.mentions_device_number:
-            # "Ali" also matching a device word is unlikely; keep both
-            pass
+        if u.customer and u.customer != "?":
+            # "how much has TEST BUYER spent": the name's words are not the question
+            name_words = set()
+            for srow in u.customer_sales:
+                name_words |= _customer_tokens(srow)
+            stripped = " ".join(w for w in q.split() if w not in name_words)
+            u.intent = self.intent(stripped) or u.intent
         u.previous = None
         if previous:
             p = Understanding()
@@ -797,7 +813,8 @@ class Answerer:
         sold = [d for d in devices if d not in in_stock and d not in other]
         parts = []
         if in_stock:
-            parts.append(f"Yes, {len(in_stock)} in stock: " + _list(self.device_line(d) for d in in_stock))
+            parts.append(f"Yes, {len(in_stock)} in stock: "
+                         + _list(_stock_line(d) for d in in_stock))
         else:
             parts.append("No, none in stock")
         if other:
@@ -1071,10 +1088,10 @@ class Answerer:
             (f"{name} ({n} item{'s' if n != 1 else ''}, {_gbp(total)})" for name, (total, n, _) in ranked), 10) + "."
 
 
-HELP_TEXT = ("You can ask me things like: \"Do I have a Samsung S24?\", \"Where is the iPhone 14?\", "
-             "\"Who bought the Pixel 8?\", \"How much did I pay for it?\", \"Give me its invoice\", "
-             "\"What did Ali buy?\", \"What did I sell this week?\", \"Profit this month\", "
-             "\"What's in stock?\" or \"What's been in stock the longest?\". Spelling mistakes are fine.")
+HELP_TEXT = ("You can ask me about phones (\"Do I have a Samsung S24?\", \"Where is the iPhone 14?\", \"Who bought the Pixel?\"), "
+             "customers (\"What did Ali buy?\"), money (\"How much did I make today?\", \"Best month?\", \"Average profit?\"), "
+             "stock (\"What's in Shelf A?\", \"Phones under £500\", \"What should I sell first?\") or invoices "
+             "(\"Give me its invoice\"). Or just say \"summary\". Spelling mistakes are fine.")
 
 
 # Replaced in tests; real implementations below.
@@ -1152,7 +1169,8 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
         return done(HELP_TEXT)
     if u.intent == "greeting":
         part = re.search(r"good (morning|afternoon|evening)", q)
-        hello = f"Good {part.group(1)}!" if part else ("Wa alaikum assalam!" if re.search(r"sala|assalam", q) else "Hello!")
+        hello = (f"Good {part.group(1)}!" if part else "Wa alaikum assalam!" if re.search(r"sala|assalam", q)
+                 else "All good here, thanks!" if re.search(r"how are|alright|you ok|whats? (?:is )?(?:good|up)|sup|wassup|yo", q) else "Hello!")
         return done(f"{hello} What would you like to know? For example: \"What's in stock?\" or \"What did I sell today?\"",
                     resolved=previous_question or q_raw)
     if u.intent == "owed":
@@ -1160,6 +1178,15 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
                     "If you'd like, this could be added as a future feature.")
     if u.intent == "sell_first":
         return done(a.oldest_stock().replace("Longest in stock:", "Sell these first - they've been in stock the longest:"))
+
+    # --- whole-business questions (summary, best day, averages, ...) --
+    if not (u.intent in ("invoice", "invoice_issue") or u.sale_id):
+        try:
+            business = business_answer(brain, u, q, q_raw, record_type)
+        except Exception:
+            business = None
+        if business:
+            return done(business)
 
     # --- explicit sale number ----------------------------------------
     if u.sale_id and not u.devices:
@@ -1188,7 +1215,8 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
     intent = u.intent
 
     follow_form = bool(re.match(r"^(?:and|what about|how about|also|same for|and the|ok and)\b", q)) or (
-        intent is None and (devices or customer) and len([w for w in q.split() if w not in FILLER]) <= 5)
+        intent is None and (devices or customer) and len([w for w in q.split() if w not in FILLER]) <= 5
+        and not re.match(r"^(?:what|which|who|is|are|do|does|have|has|any|show|list|tell|give)\b", q))
 
     # Intent carried over: "and the s24?" after "where is the iphone 14"
     if intent is None and follow_form and p is not None and p.intent in DEVICE_INTENTS | {"customer_bought", "customer_spent"}:
@@ -1252,6 +1280,8 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
             narrowed = [d for d in devices if d["device_id"] in ids]
             if narrowed:
                 devices = narrowed
+                if intent in ("paid", "customer_spent"):
+                    intent = "sold_price"
                 if intent in ("buyer", "customer_bought", "status", None, "sales"):
                     a.resolved = "who bought " + _ref_device(devices[0], brain.devices)
                     return done("Yes. " + a.buyer(devices))
@@ -1328,8 +1358,10 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
                    and w not in {"phone", "phones", "device", "devices", "mobile", "tablet", "laptop", "item", "thing", "stuff", "is", "my"}
                    and len(w) > 2]
         if unknown and not u.pronoun_device:
-            return done(f"I can't find \"{' '.join(unknown)}\" in your {'Real business' if record_type == 'real' else 'Demo'} records. "
-                        "I can look up devices by model, colour, storage, device number or IMEI.")
+            similar = _similar_devices(brain, unknown)
+            tip = (f"Closest in your records: {similar}." if similar else
+                   "I can look up devices by model, colour, storage, device number or IMEI.")
+            return done(f"I can't find \"{' '.join(unknown)}\" in your {'Real business' if record_type == 'real' else 'Demo'} records. " + tip)
         return done("Which device do you mean? For example: \"Who bought the Samsung S24?\" or \"Where is device 21?\"")
 
     # --- whole-business questions ---------------------------------------
@@ -1352,6 +1384,7 @@ def answer(question, record_type, previous_question=None, voice=False, records=N
 
 
 def _similar_devices(brain, words):
+    words = [w for phrase in words for w in str(phrase).split()]
     scored = []
     for d in brain.devices:
         toks = brain.dev_tokens[d["device_id"]]
@@ -1395,6 +1428,414 @@ def improve_fallback(result, question, record_type, previous_question=None):
             named = " ".join(dict.fromkeys(u.device_missing))
             tip = f" Closest in your records: {similar}." if similar else ""
             return {**result, "answer": f"I can't find \"{named}\" in your {'Real business' if record_type == 'real' else 'Demo'} records.{tip}"}
-        return {**result, "answer": "Sorry, I didn't understand that one. " + HELP_TEXT}
+        return {**result, "answer": "Sorry, I didn't catch that one. " + HELP_TEXT}
     except Exception:
         return result
+
+
+# ----------------------------------------------------------------------------
+# Whole-business questions (summary, best day, averages, price filters, ...)
+# ----------------------------------------------------------------------------
+
+def _amounts(raw):
+    """Money amounts as written by the user: '£500', '500 pounds', 'under 600'."""
+    text = str(raw or "").lower().replace(",", "")
+    found = re.findall(r"£\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(?:pounds?|quid|gbp)\b|"
+                       r"\b(?:under|below|less than|cheaper than|over|above|more than|upto|up to|max|maximum|min|minimum|between|and|to|for|around|about)\s+£?(\d{2,6}(?:\.\d+)?)\b", text)
+    out = []
+    for a, b, c in found:
+        value = a or b or c
+        if value:
+            out.append(Decimal(value))
+    return out
+
+
+def _price(d):
+    """Selling price for stock: asking price, else what was paid."""
+    asking = _money(d.get("asking_price"))
+    return asking if asking is not None else _money(d.get("purchase_price"))
+
+
+def _profit_of(brain, s):
+    cost = _money(brain.by_id.get(s["device_id"], {}).get("purchase_price"))
+    if cost is None:
+        return None
+    return (_money(s.get("sale_price")) or Decimal("0")) - cost
+
+
+def _window(q):
+    try:
+        from money_insights_v10 import date_window
+        w = date_window(q)
+    except Exception:
+        return None
+    if not w:
+        return None
+    label = re.sub(r"\b(" + "|".join(m for m in MONTHS if len(m) > 3) + r")\b", lambda m: m.group(1).capitalize(), w[2])
+    return (w[0], w[1], label) + tuple(w[3:])
+
+
+def _in_window(value, window):
+    day = _day(value)
+    return day is not None and window[0] <= day < window[1]
+
+
+def _period_totals(brain, window):
+    rows = [s for s in brain.sales if window is None or _in_window(s.get("sold_at"), window)]
+    revenue = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
+    profits = [_profit_of(brain, s) for s in rows]
+    profit = sum((p for p in profits if p is not None), Decimal("0"))
+    unknown = sum(1 for p in profits if p is None)
+    return rows, revenue, profit, unknown
+
+
+def _stock_line(d, price=True):
+    bits = [f"{_device_name(d, True)} (device {d['device_id']})"]
+    if _location_text(d):
+        bits.append(f"in {_location_text(d)}")
+    if price and d.get("asking_price") is not None:
+        bits.append(f"asking {_gbp(d['asking_price'])}")
+    elif price and d.get("purchase_price") is not None:
+        bits.append(f"paid {_gbp(d['purchase_price'])}, no asking price yet")
+    return ", ".join(bits)
+
+
+def business_answer(brain, u, q, q_raw, record_type):
+    b = brain
+    today = _today()
+    stock = [d for d in b.devices if d.get("status") == "in_stock"]
+    if u.category:
+        cat_stock = [d for d in stock if str(d.get("category") or "").lower() == u.category] or stock
+    else:
+        cat_stock = stock
+    if u.devices:
+        ids = {d["device_id"] for d in u.devices}
+        cat_stock = [d for d in cat_stock if d["device_id"] in ids]
+    window = _window(q)
+    label = window[2] if window else "in total"
+
+    # What's in a storage place: "what's in shelf a", "how many in drawer 2"
+    places = {}
+    for d in b.devices:
+        loc = _location_text(d)
+        if loc:
+            places.setdefault(_plain(loc), loc)
+    for key in sorted(places, key=len, reverse=True):
+        if re.search(r"(?<![a-z0-9])" + re.escape(key) + r"(?![a-z0-9])", q):
+            here = [d for d in stock if _plain(_location_text(d)) == key]
+            name = places[key]
+            if not here:
+                return f"Nothing in stock is recorded in {name} right now."
+            if re.search(r"\bhow many\b", q):
+                return f"{len(here)} device{'s' if len(here) != 1 else ''} in {name}: " + _list((_device_name(d, True) for d in here), 10) + "."
+            return f"In {name} you have {len(here)} device{'s' if len(here) != 1 else ''}: " + _list((_stock_line(dict(d, storage_name=None)) for d in here), 10) + "."
+
+    # Money for a period: "how much money today", "this weeks takings"
+    if window and not u.devices and not (u.customer and u.customer != "?") and not RANKING.search(q) \
+            and re.search(r"\b(money|takings|taking|revenue|turnover|income|earn|earned|earnings|make|made|profit|profits|cash|how much did (?:i|we) sell)\b", q) \
+            and not re.search(r"\b(spend|spent|invest|invested|loss|lose|lost|average|avg|margin|facebook|shopkeeper|direct|channel|compare|vs|versus)\b", q):
+        rows, rev, prof, unk = _period_totals(b, window)
+        if u.category:
+            rows = [s for s in rows if str(b.by_id.get(s["device_id"], {}).get("category") or "").lower() == u.category]
+            rev = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
+            prof = sum((_profit_of(b, s) or Decimal("0")) for s in rows)
+            unk = sum(1 for s in rows if _profit_of(b, s) is None)
+        if not rows:
+            return f"No sales {window[2]}, so nothing made yet."
+        profit_first = re.search(r"\bprofit", q)
+        if unk == len(rows):
+            return (f"{window[2].capitalize()} you took {_gbp(rev)} from {len(rows)} sale{'s' if len(rows) != 1 else ''}. "
+                    "Profit is unknown because no purchase price is recorded for "
+                    + ("that item." if len(rows) == 1 else "those items."))
+        main = (f"Your gross profit {window[2]} is {_gbp(prof)}, from {len(rows)} sale{'s' if len(rows) != 1 else ''} worth {_gbp(rev)}."
+                if profit_first else
+                f"{window[2].capitalize()} you took {_gbp(rev)} from {len(rows)} sale{'s' if len(rows) != 1 else ''}, gross profit {_gbp(prof)}.")
+        if unk:
+            main += f" ({unk} item{'s' if unk != 1 else ''} without a purchase price {'are' if unk != 1 else 'is'} not counted in profit.)"
+        return main
+
+    # Full stock list: "show all my stock", "stock list"
+    if re.search(r"^(?:show|list|give|tell)(?: me)? (?:all |the |full |whole |complete )*(?:of )?(?:my |the )?(?:stock|inventory)\b|\b(?:full|whole|complete) (?:stock|inventory)\b|\bstock list\b|\beverything in stock\b|\bwhat (?:do|have) (?:i|we) (?:have|got)(?: in stock)?$", q) and not u.devices:
+        items = cat_stock
+        if not items:
+            return "You have nothing in stock right now."
+        cost = sum((_money(d.get("purchase_price")) or Decimal("0")) for d in items)
+        return f"You have {len(items)} device{'s' if len(items) != 1 else ''} in stock ({_gbp(cost)} at cost): " + _list((_stock_line(d) for d in items), 15) + "."
+
+    # Everything sold
+    if re.search(r"\b(every|all|each)\b.*\bsold\b|\bsold (?:items|devices|phones|list)\b|\bsales (?:list|history)\b|\ball (?:my )?sales\b", q) and not u.devices and not window \
+            and not re.search(r"\b(total|how much|how many|revenue|profit)\b", q):
+        rows = b.sales
+        if not rows:
+            return "No sales are recorded yet."
+        total = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
+        return (f"All sales so far: {len(rows)} item{'s' if len(rows) != 1 else ''} for {_gbp(total)}. "
+                + _list((f"{_device_name(b.by_id.get(s['device_id'], {}))} to {_customer_label(s)} for {_gbp(s.get('sale_price'))} ({_date_text(s.get('sold_at'))})" for s in rows), 15) + ".")
+
+    # Missing information
+    if re.search(r"\b(no|without|missing|not set|unknown|blank|empty)\b.*\b(location|place|shelf|storage)\b|\bnot (?:been )?(?:given|set|recorded) a (?:location|place)\b", q):
+        missing = [d for d in stock if not _location_text(d)]
+        if not missing:
+            return "Every device in stock has a storage location. Nice and tidy."
+        return f"{len(missing)} device{'s' if len(missing) != 1 else ''} in stock {'have' if len(missing) != 1 else 'has'} no storage location: " + _list((f"{_device_name(d, True)} (device {d['device_id']})" for d in missing), 10) + ". You can set them in Inventory."
+    if re.search(r"\b(no|without|missing|not set)\b.*\b(price|asking)\b", q) and not re.search(r"\b(purchase|paid|cost)\b", q):
+        missing = [d for d in stock if d.get("asking_price") is None]
+        if not missing:
+            return "Every device in stock has an asking price."
+        return f"{len(missing)} device{'s' if len(missing) != 1 else ''} in stock {'have' if len(missing) != 1 else 'has'} no asking price: " + _list((f"{_device_name(d, True)} (device {d['device_id']})" for d in missing), 10) + "."
+    if re.search(r"\b(no|without|missing)\b.*\b(purchase price|cost|paid)\b", q):
+        missing = [d for d in b.devices if d.get("purchase_price") is None]
+        if not missing:
+            return "Every device has a purchase price recorded."
+        return f"{len(missing)} device{'s' if len(missing) != 1 else ''} {'have' if len(missing) != 1 else 'has'} no purchase price: " + _list((f"{_device_name(d, True)} (device {d['device_id']})" for d in missing), 10) + "."
+    if re.search(r"\b(no|without|missing)\b.*\bimei\b", q):
+        missing = [d for d in stock if not d.get("imei")]
+        if not missing:
+            return "Every device in stock has an IMEI recorded."
+        return f"{len(missing)} device{'s' if len(missing) != 1 else ''} in stock {'have' if len(missing) != 1 else 'has'} no IMEI: " + _list((f"{_device_name(d, True)} (device {d['device_id']})" for d in missing), 10) + "."
+
+    # Losses
+    if re.search(r"\b(loss|losses|lose|lost|lost money|at a loss|less than i paid|below cost)\b", q) and not re.search(r"\b(phone|device)s? (?:i )?lost\b", q):
+        rows = [s for s in b.sales if window is None or _in_window(s.get("sold_at"), window)]
+        losses = [(s, _profit_of(b, s)) for s in rows]
+        losses = [(s, p) for s, p in losses if p is not None and p < 0]
+        if not losses:
+            return f"Good news: nothing was sold at a loss {label if window else 'so far'}."
+        total = sum(-p for _, p in losses)
+        return (f"{len(losses)} sale{'s' if len(losses) != 1 else ''} made a loss {label if window else 'so far'}, {_gbp(total)} in total: "
+                + _list(f"{_device_name(b.by_id.get(s['device_id'], {}), True)}: sold {_gbp(s.get('sale_price'))}, paid {_gbp(b.by_id[s['device_id']].get('purchase_price'))}, lost {_gbp(-p)}" for s, p in losses) + ".")
+
+    # Price filters on stock: "phones under 600", "anything over £500"
+    amounts = _amounts(q_raw)
+    lo = hi = None
+    if amounts:
+        if re.search(r"\bbetween\b", q) and len(amounts) >= 2:
+            lo, hi = min(amounts[:2]), max(amounts[:2])
+        elif re.search(r"\b(under|below|less than|cheaper than|up ?to|max|maximum|within|budget)\b", q):
+            hi = amounts[0]
+        elif re.search(r"\b(over|above|more than|at least|min|minimum|expensive than)\b", q):
+            lo = amounts[0]
+        elif re.search(r"\b(around|about|for|near)\b", q) and re.search(r"\b(sell|stock|have|got|phone|phones|anything|something|device)\b", q) \
+                and not re.search(r"\b(sold|bought|paid)\b", q):
+            lo, hi = amounts[0] * Decimal("0.85"), amounts[0] * Decimal("1.15")
+    if lo is not None or hi is not None:
+        hits = [d for d in cat_stock if _price(d) is not None and (lo is None or _price(d) >= lo) and (hi is None or _price(d) <= hi)]
+        hits.sort(key=_price)
+        rng = (f"between {_gbp(lo)} and {_gbp(hi)}" if lo is not None and hi is not None
+               else f"up to {_gbp(hi)}" if hi is not None else f"from {_gbp(lo)} up")
+        if not hits:
+            return f"Nothing in stock is priced {rng}."
+        return f"In stock and priced {rng} ({len(hits)}): " + _list((_stock_line(d) for d in hits), 10) + ". Prices are asking prices (or what you paid if no asking price is set)."
+
+    # Cheapest / most expensive / newest / oldest in stock
+    if re.search(r"\b(cheapest|lowest price|least expensive|cheaper)\b", q) and not re.search(r"\b(sold|sale)\b", q):
+        priced = sorted((d for d in cat_stock if _price(d) is not None), key=_price)
+        if not priced:
+            return "Nothing in stock has a price recorded."
+        d = priced[0]
+        return f"The cheapest in stock is {_stock_line(d)}."
+    if re.search(r"\b(most expensive|priciest|highest price|dearest|costliest)\b", q) and not re.search(r"\b(sold|sale)\b", q):
+        priced = sorted((d for d in cat_stock if _price(d) is not None), key=_price, reverse=True)
+        if not priced:
+            return "Nothing in stock has a price recorded."
+        return f"The most expensive in stock is {_stock_line(priced[0])}."
+    if re.search(r"\b(newest|latest|most recent|recently added|just added|new)\b.*\b(stock|phone|device|added|arrival|item)s?\b|\bnew arrivals?\b", q) \
+            and not re.search(r"\b(sold|sale|sales|customer|buyer|invoice)\b", q):
+        recent = sorted(cat_stock, key=lambda d: (_day(d.get("created_at")) or date.min, d["device_id"]), reverse=True)
+        if not recent:
+            return "You have nothing in stock right now."
+        return "Newest in stock: " + _list((f"{_stock_line(d, price=False)}, added {_date_text(d.get('created_at'))}" for d in recent[:5])) + "."
+
+    # Stock bought / spending
+    bought_q = re.search(r"\bwhat (?:did|have) (?:i|we) (?:buy|bought|add|added|purchase|purchased|get|got)\b|\b(?:stock|phones?|devices?) (?:i |we )?(?:bought|added|purchased)\b|\bwhat (?:stock|phones?|devices?) did (?:i|we) (?:buy|add|get)\b|\bnew stock\b", q)
+    spend_q = re.search(r"\b(spend|spent|spending|invest|invested|investment|outlay)\b", q) or re.search(r"\bhow much\b.*\b(?:on|for) (?:stock|buying)\b", q)
+    if (bought_q or spend_q) and not u.customer and not u.devices:
+        added = [d for d in b.devices if window is None or _in_window(d.get("created_at"), window)]
+        cost = sum((_money(d.get("purchase_price")) or Decimal("0")) for d in added)
+        nocost = sum(1 for d in added if d.get("purchase_price") is None)
+        if spend_q and not window and re.search(r"\b(invest|invested|investment|tied|sitting)\b", q):
+            stock_cost = sum((_money(d.get("purchase_price")) or Decimal("0")) for d in stock)
+            all_cost = sum((_money(d.get("purchase_price")) or Decimal("0")) for d in b.devices)
+            return (f"Right now {_gbp(stock_cost)} is invested in the {len(stock)} device{'s' if len(stock) != 1 else ''} you have in stock. "
+                    f"In total you've spent {_gbp(all_cost)} buying {len(b.devices)} device{'s' if len(b.devices) != 1 else ''}.")
+        when = label if window else "so far"
+        if not added:
+            return f"You haven't added any stock {when}."
+        text = f"You added {len(added)} device{'s' if len(added) != 1 else ''} {when} and spent {_gbp(cost)} on them"
+        if nocost:
+            text += f" ({nocost} without a purchase price)"
+        if bought_q or len(added) <= 8:
+            text += ": " + _list((f"{_device_name(d, True)} for {_gbp(d['purchase_price']) if d.get('purchase_price') is not None else 'no price'} ({_date_text(d.get('created_at'))})" for d in sorted(added, key=lambda d: _day(d.get('created_at')) or date.min, reverse=True)), 8)
+        return text + "."
+
+    # Since last sale
+    if re.search(r"\b(how long|how many days|days?) since\b.*\b(sale|sold|sell)\b|\bwhen did i last sell\b", q) and b.sales:
+        last = b.sales[0]
+        days = (today - (_day(last.get("sold_at")) or today)).days
+        ago = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
+        return (f"Your last sale was {ago}: {_device_name(b.by_id.get(last['device_id'], {}), True)} to "
+                f"{_customer_label(last)} for {_gbp(last.get('sale_price'))}.")
+
+    # Best / worst day, week, month
+    m = re.search(r"\b(best|busiest|top|highest|biggest|worst|slowest|quietest|lowest)\b.*\b(day|week|month)\b|\b(day|week|month)\b.*\b(best|most sales|most profit)\b", q)
+    if m and b.sales:
+        unit = re.search(r"\b(day|week|month)\b", q).group(1)
+        worst = re.search(r"\b(worst|slowest|quietest|lowest)\b", q)
+        by_profit = re.search(r"\bprofit", q)
+        groups = {}
+        for s in b.sales:
+            day = _day(s.get("sold_at"))
+            if not day:
+                continue
+            key = day if unit == "day" else (day - timedelta(days=day.weekday())) if unit == "week" else day.replace(day=1)
+            g = groups.setdefault(key, [Decimal("0"), Decimal("0"), 0])
+            g[0] += _money(s.get("sale_price")) or Decimal("0")
+            g[1] += _profit_of(b, s) or Decimal("0")
+            g[2] += 1
+        idx = 1 if by_profit else 0
+        key, (rev, prof, n) = (min if worst else max)(groups.items(), key=lambda kv: kv[1][idx])
+        name = (_date_text(key) if unit == "day" else f"the week of {_date_text(key)}" if unit == "week" else key.strftime("%B %Y"))
+        word = "worst" if worst else "best"
+        return (f"Your {word} {unit} {'by profit ' if by_profit else ''}was {name}: {n} item{'s' if n != 1 else ''} sold for {_gbp(rev)}, "
+                f"gross profit {_gbp(prof)}." + (" (Only days with sales are counted.)" if worst else ""))
+
+    # Averages and margin
+    if re.search(r"\b(average|avg|typical|mean)\b", q) or re.search(r"\b(margin|markup|mark up)\b", q):
+        rows, revenue, profit, unknown = _period_totals(b, window)
+        if u.devices:
+            ids = {d["device_id"] for d in u.devices}
+            rows = [s for s in rows if s["device_id"] in ids]
+            revenue = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
+            profit = sum((_profit_of(b, s) or Decimal("0")) for s in rows)
+            unknown = sum(1 for s in rows if _profit_of(b, s) is None)
+        if not rows:
+            return f"No sales {label if window else 'recorded yet'}, so there's nothing to average."
+        known = len(rows) - unknown
+        cost = revenue - profit if not unknown else sum(((_money(s.get("sale_price")) or 0) - (_profit_of(b, s) or 0)) for s in rows if _profit_of(b, s) is not None)
+        known_rev = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows if _profit_of(b, s) is not None)
+        parts = [f"Across {len(rows)} sale{'s' if len(rows) != 1 else ''} {label if window else 'so far'}: average selling price {_gbp(revenue / len(rows))}"]
+        if known:
+            parts.append(f"average profit {_gbp(profit / known)} per item")
+            if known_rev:
+                parts.append(f"margin {(profit / known_rev * 100):.0f}% of the selling price")
+        text = ", ".join(parts) + "."
+        if unknown:
+            text += f" {unknown} item{'s' if unknown != 1 else ''} without a purchase price {'are' if unknown != 1 else 'is'} left out of the profit figures."
+        stock_priced = [d for d in stock if _price(d) is not None]
+        if re.search(r"\bstock\b", q) and stock_priced:
+            text += f" Average price of stock on hand: {_gbp(sum(_price(d) for d in stock_priced) / len(stock_priced))}."
+        return text
+
+    # Brand / model ranking of sales
+    if re.search(r"\b(brand|brands|makes|manufacturer)\b", q) and re.search(r"\b(sell|sells|sold|selling|best|most|top|popular|profit)\b", q):
+        groups = {}
+        for s in b.sales if window is None else [s for s in b.sales if _in_window(s.get("sold_at"), window)]:
+            brand = str(b.by_id.get(s["device_id"], {}).get("brand") or "Unknown")
+            g = groups.setdefault(brand, [0, Decimal("0"), Decimal("0")])
+            g[0] += 1
+            g[1] += _money(s.get("sale_price")) or Decimal("0")
+            g[2] += _profit_of(b, s) or Decimal("0")
+        if not groups:
+            return f"No sales {label if window else 'recorded yet'}."
+        key = 2 if re.search(r"\bprofit", q) else 0
+        ranked = sorted(groups.items(), key=lambda kv: (kv[1][key], kv[1][1]), reverse=True)
+        return (f"Sales by brand {label if window else 'so far'}: "
+                + _list(f"{name}: {n} sold, {_gbp(rev)}, profit {_gbp(prof)}" for name, (n, rev, prof) in ranked)
+                + f". {ranked[0][0]} is top.")
+
+    # Customer ranking and counts
+    if re.search(r"\bwho (?:buys|bought|spends|spent|purchases) (?:the )?most\b|\b(top|best|biggest|main|regular|loyal) (?:customer|buyer|client)s?\b|\bmost (?:loyal|regular)\b", q):
+        groups = {}
+        for s in b.sales if window is None else [s for s in b.sales if _in_window(s.get("sold_at"), window)]:
+            g = groups.setdefault(_customer_label(s), [0, Decimal("0")])
+            g[0] += 1
+            g[1] += _money(s.get("sale_price")) or Decimal("0")
+        if not groups:
+            return f"No sales {label if window else 'recorded yet'}."
+        by_count = re.search(r"\b(buys|bought|regular|loyal|times|often)\b", q) and not re.search(r"\b(spend|spent|money)\b", q)
+        ranked = sorted(groups.items(), key=lambda kv: (kv[1][0], kv[1][1]) if by_count else (kv[1][1], kv[1][0]), reverse=True)
+        top, (n, total) = ranked[0]
+        text = f"{top} is your top customer {label if window else 'so far'}: {n} item{'s' if n != 1 else ''}, {_gbp(total)}."
+        if len(ranked) > 1:
+            text += " Next: " + _list((f"{name} ({c} item{'s' if c != 1 else ''}, {_gbp(t)})" for name, (c, t) in ranked[1:4])) + "."
+        return text
+    if re.search(r"\bhow many (?:customers|buyers|clients)\b|\bnumber of customers\b", q):
+        rows = [s for s in b.sales if window is None or _in_window(s.get("sold_at"), window)]
+        names = {_customer_label(s) for s in rows}
+        return f"You've sold to {len(names)} different customer{'s' if len(names) != 1 else ''} {label if window else 'so far'}" + (": " + ", ".join(sorted(names)[:10]) if names else "") + "."
+
+    # Compare two periods
+    if re.search(r"\b(compare|comparison|vs|versus|against|compared)\b", q) or re.search(r"\b(this|last) (week|month|year)\b.*\b(and|or|to|with)\b.*\b(this|last|previous) (week|month|year)\b", q):
+        pieces = re.split(r"\b(?:and|vs|versus|against|with|to|compared)\b", q)
+        wins = []
+        for piece in pieces:
+            w = _window(piece)
+            if w and w not in wins:
+                wins.append(w)
+        if len(wins) == 1:
+            w = wins[0]
+            length = w[1] - w[0]
+            prev = (w[0] - length, w[0], "the period before")
+            if w[2] == "this month":
+                start = (w[0] - timedelta(days=1)).replace(day=1)
+                prev = (start, w[0], "last month")
+            elif w[2] == "this week":
+                prev = (w[0] - timedelta(days=7), w[0], "last week")
+            wins.append(prev)
+        if len(wins) >= 2:
+            lines = []
+            totals = []
+            for w in wins[:2]:
+                rows, rev, prof, _ = _period_totals(b, w)
+                totals.append((rev, prof))
+                lines.append(f"{w[2].capitalize()}: {len(rows)} sold, {_gbp(rev)} revenue, {_gbp(prof)} profit")
+            diff = totals[0][0] - totals[1][0]
+            trend = (f"{wins[0][2].capitalize()} is up {_gbp(diff)} in revenue." if diff > 0 else
+                     f"{wins[0][2].capitalize()} is down {_gbp(-diff)} in revenue." if diff < 0 else "Revenue is the same.")
+            return ". ".join(lines) + ". " + trend
+
+    # Business summary
+    if re.search(r"\b(summary|summarise|summarize|overview|report|update|briefing|round ?up|recap|snapshot)\b|\bhow(?:'s| is| are)? (?:my |the )?(?:business|things|sales|shop|it going|we doing|i doing)\b|\bhow am i doing\b|\bwhat(?:'s| is) (?:new|happening|going on)\b|\bany news\b", q):
+        w_today = (today, today + timedelta(days=1), "today")
+        w_week = (today - timedelta(days=today.weekday()), today + timedelta(days=1), "this week")
+        w_month = (today.replace(day=1), today + timedelta(days=1), "this month")
+        if window:
+            rows, rev, prof, unk = _period_totals(b, window)
+            text = f"{window[2].capitalize()}: {len(rows)} sold for {_gbp(rev)}, gross profit {_gbp(prof)}."
+        else:
+            parts = []
+            for w in (w_today, w_week, w_month):
+                rows, rev, prof, unk = _period_totals(b, w)
+                parts.append(f"{w[2].capitalize()}: {len(rows)} sold, {_gbp(rev)}, profit {_gbp(prof)}")
+            text = ". ".join(parts) + "."
+        stock_cost = sum((_money(d.get("purchase_price")) or Decimal("0")) for d in stock)
+        text += f" In stock: {len(stock)} device{'s' if len(stock) != 1 else ''} worth {_gbp(stock_cost)} at cost."
+        oldest = sorted(stock, key=lambda d: _day(d.get("created_at")) or today)
+        if oldest and _day(oldest[0].get("created_at")) and (today - _day(oldest[0].get("created_at"))).days >= 30:
+            d = oldest[0]
+            text += f" Oldest stock: {_device_name(d)} ({(today - _day(d.get('created_at'))).days} days)."
+        noloc = sum(1 for d in stock if not _location_text(d))
+        if noloc:
+            text += f" {noloc} device{'s' if noloc != 1 else ''} in stock {'have' if noloc != 1 else 'has'} no storage location yet."
+        if b.sales:
+            last = b.sales[0]
+            text += f" Last sale: {_device_name(b.by_id.get(last['device_id'], {}))} to {_customer_label(last)} on {_date_text(last.get('sold_at'))}."
+        return text
+
+    # Totals that older handlers word as a device list
+    if re.search(r"\b(total|all) (?:my )?sales\b|\bmy total sales\b|\bsales total\b|\btotal revenue\b", q) and not u.devices:
+        rows, rev, prof, unk = _period_totals(b, window)
+        if not rows:
+            return f"No sales {label if window else 'recorded yet'}."
+        text = f"Total sales {label if window else 'so far'}: {len(rows)} item{'s' if len(rows) != 1 else ''} for {_gbp(rev)}, gross profit {_gbp(prof)}."
+        if unk:
+            text += f" ({unk} without a purchase price not counted in profit.)"
+        return text
+
+    # Customer purchase count: "how many times has ali bought"
+    if u.customer and u.customer != "?" and re.search(r"\bhow many (?:times|purchases|items|phones|devices)\b|\bhow often\b", q):
+        rows = u.customer_sales
+        sales_n = len({s["sale_id"] for s in rows})
+        total = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
+        return f"{u.customer} has bought from you {sales_n} time{'s' if sales_n != 1 else ''} ({len(rows)} item{'s' if len(rows) != 1 else ''}, {_gbp(total)} in total)."
+    return None
