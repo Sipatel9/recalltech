@@ -2,6 +2,7 @@ import DevicePhoto from './DevicePhoto'
 import './RecallTechDashboard.css'
 
 import UnifiedFinancialOverview from './UnifiedFinancialOverview'
+import BusinessAdvisor from './BusinessAdvisor'
 
 
 // RecallTech dashboard: presentation only. Numbers come from the devices prop.
@@ -89,6 +90,7 @@ export default function Dashboard({ devices = [], loading = false, error = '', o
         <Metric label="Devices sold" value={sold.length} note="Marked as sold" icon="check" tone="green"/>
         <Metric label="Reserved" value={reserved.length} note="Awaiting completion" icon="receipt" tone="amber"/>
       </section>
+      <BusinessAdvisor recordType={recordType} refreshToken={devices.length} />
        <UnifiedFinancialOverview recordType={recordType} onRefresh={onRefresh} />
 
       <div className="rtd-content-grid">

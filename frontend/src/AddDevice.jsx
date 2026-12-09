@@ -10,6 +10,7 @@ import CameraCapture from './CameraCapture'
 import UniversalBarcodeScanner from './UniversalBarcodeScanner'
 import './AddDevice.css'
 import './RecallTechAddDevicePremium.css'
+import './RecallTechRelease2.css'
 
 const emptyDevice = {
   category: 'phone',
@@ -51,7 +52,10 @@ export default function AddDevice({ onSaved, recordType = "test" }) {
   const [device, setDevice] = useState(emptyDevice)
   const [storageLocations, setStorageLocations] = useState([])
   const [storageError, setStorageError] = useState('')
-  const [showForm, setShowForm] = useState(false)
+  // The form is always visible: scan to fill it, or just type.
+  const [showForm, setShowForm] = useState(true)
+  const [duplicates, setDuplicates] = useState([])
+  const [lastSaved, setLastSaved] = useState(null)
   const [reading, setReading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -273,6 +277,54 @@ async function createNewCategory() {
     }
   }
 
+  // Warn as soon as an IMEI or serial is already recorded (Real or Demo).
+  useEffect(() => {
+    const imei = device.imei.replace(/\s+/g, '')
+    const serial = device.serial_number.replace(/\s+/g, '')
+    if (imei.length < 15 && serial.length < 4) {
+      setDuplicates([])
+      return
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams()
+        if (imei.length >= 15) params.set('imei', imei)
+        if (serial.length >= 4) params.set('serial', serial)
+        const response = await fetch(`/api/devices/lookup?${params}`, { signal: controller.signal })
+        if (!response.ok) return
+        const data = await response.json()
+        setDuplicates(Array.isArray(data.matches) ? data.matches : [])
+      } catch {
+        /* the check is a convenience; saving still checks on the server */
+      }
+    }, 350)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [device.imei, device.serial_number])
+
+  // Hardware barcode scanners type the code and press Enter. In the IMEI and
+  // serial boxes, Enter moves to the next box instead of saving the form.
+  function enterMovesOn(event) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    const fields = Array.from(event.currentTarget.form?.elements || [])
+      .filter(el => ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !el.disabled && el.type !== 'file')
+    const next = fields[fields.indexOf(event.currentTarget) + 1]
+    next?.focus()
+  }
+
+  function addAnotherLikeThis() {
+    if (!lastSaved) return
+    setDevice({ ...lastSaved, imei: '', serial_number: '', notes: '' })
+    setDevicePhoto(null)
+    setShowForm(true)
+    setMessage(`Copied the details of device #${lastSaved.savedId}. Scan or type the new IMEI / serial, check the rest, then save.`)
+    setLastSaved(null)
+  }
+
 function update(field, value) {
     setDevice(previous => ({
       ...previous,
@@ -483,6 +535,11 @@ async function processPhoto(file, options = {}) {
       return
     }
 
+    if (duplicates.length > 0) {
+      setMessage(duplicates.map(match => match.message).join(' ') + ' Check the label before saving.')
+      return
+    }
+
     setSaving(true)
 
     try {
@@ -519,9 +576,9 @@ async function processPhoto(file, options = {}) {
 
       if (!response.ok) {
         if (response.status === 409) {
-          throw new Error('This IMEI or serial number already exists.')
+          throw new Error('This IMEI or serial number is already recorded on another device. Search for it in Inventory.')
         }
-        throw new Error('Could not save device. Check the details.')
+        throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not save device. Check the details.')
       }
 
 
@@ -569,10 +626,12 @@ async function processPhoto(file, options = {}) {
         )
       }
 
-      // Reset the form
+      // Reset the form, but remember the details for "Add another like this"
+      setLastSaved({ ...device, savedId: data.device_id })
       setDevice(emptyDevice)
       setDevicePhoto(null)
-      setShowForm(false)
+      setShowForm(true)
+      setDuplicates([])
       setRecognizedText('')
       setScanWarnings([])
       setScanFields([])
@@ -598,10 +657,10 @@ async function processPhoto(file, options = {}) {
           className={mode === 'camera' ? 'active' : ''}
           onClick={() => {
             setMode('camera')
-            setShowForm(false)
+            setShowForm(true)
           }}
         >
-          📷 Camera Scan
+          📷 Scan label
         </button>
 
         <button
@@ -611,7 +670,7 @@ async function processPhoto(file, options = {}) {
             setShowForm(true)
           }}
         >
-          ⌨️ Manual Entry
+          ⌨️ Type details only
         </button>
       </div>
 
@@ -639,6 +698,20 @@ async function processPhoto(file, options = {}) {
       <UniversalBarcodeScanner onUseIdentifier={onBarcodeConfirmed} onPhotoForOCR={(file) => processPhoto(file, { deferImei: true })} disabled={reading || saving} />
 
       {message && <p role="status">{message}</p>}
+
+      {lastSaved && (
+        <div className="rt2-ok" role="status">
+          Saved device #{lastSaved.savedId}: {[lastSaved.brand, lastSaved.model, lastSaved.storage_capacity, lastSaved.colour].filter(Boolean).join(' ')}.
+          <div className="rt2-actions">
+            <button type="button" className="rt2-btn rt2-btn--primary" onClick={addAnotherLikeThis}>
+              + Add another like this
+            </button>
+            <button type="button" className="rt2-btn" onClick={() => setLastSaved(null)}>
+              Add a different device
+            </button>
+          </div>
+        </div>
+      )}
 
       {mode === 'camera' && cameraBarcodes.length > 0 && (
         <BarcodeFindings key={cameraBarcodesKey} found={cameraBarcodes} onUseIdentifier={onBarcodeConfirmed}
@@ -840,8 +913,10 @@ async function processPhoto(file, options = {}) {
                 value={device[field]}
                 onChange={e => update(field, e.target.value)}
                 required={required}
-                placeholder={label}
+                placeholder={field === 'imei' ? '15 digits - scan or type' : label}
                 autoComplete="off"
+                inputMode={field === 'imei' ? 'numeric' : undefined}
+                onKeyDown={field === 'imei' || field === 'serial_number' ? enterMovesOn : undefined}
               />
             </label>
           ))}
@@ -965,10 +1040,7 @@ async function processPhoto(file, options = {}) {
     const file = event.target.files?.[0]
 
     if (file) {
-      alert('Photo selected: ' + file.name)
       selectDevicePhoto(event)
-    } else {
-      alert('No photo selected')
     }
   }}
 />
@@ -995,7 +1067,30 @@ async function processPhoto(file, options = {}) {
     number labels. Maximum size: 8MB.
      </p>
       </div>
-      <button type="submit" disabled={saving}>
+      {duplicates.length > 0 && (
+        <p className="rt2-warning" role="alert">
+          ⚠ {duplicates.map(match => match.message).join(' ')}
+        </p>
+      )}
+
+      <div className="rt2-card" aria-label="Check before saving">
+        <strong>Check before saving</strong>
+        <p className="rt2-muted">
+          {[device.brand, device.model].filter(Boolean).join(' ') || 'Brand and model not entered'}
+          {device.storage_capacity ? ` · ${device.storage_capacity}` : ''}
+          {device.colour ? ` · ${device.colour}` : ''}
+        </p>
+        <p className="rt2-muted">
+          IMEI: {device.imei.trim() || 'none'} · Serial: {device.serial_number.trim() || 'none'}
+        </p>
+        <p className="rt2-muted">
+          Location: {storageLocations.find(l => String(l.storage_id) === String(device.storage_id))?.storage_name || 'not chosen'}
+          {' · '}Paid: {device.purchase_price === '' ? 'not entered' : `£${device.purchase_price}`}
+          {' · '}Asking: {device.asking_price === '' ? 'not entered' : `£${device.asking_price}`}
+        </p>
+      </div>
+
+      <button type="submit" disabled={saving || duplicates.length > 0}>
             {saving ? 'Saving...' : 'Confirm & Save Product'}
           </button>
         </form>

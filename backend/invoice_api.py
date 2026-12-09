@@ -491,6 +491,8 @@ def issue_real_invoice(sale_id: int):
                         d.model,
                         d.storage_capacity,
                         d.colour,
+                        d.imei,
+                        d.serial_number,
                         d.record_type
                     FROM sale_items si
                     JOIN devices d
@@ -538,6 +540,8 @@ def issue_real_invoice(sale_id: int):
                         "model": item["model"],
                         "storage_capacity": item["storage_capacity"],
                         "colour": item["colour"],
+                        "imei": item["imei"],
+                        "serial_number": item["serial_number"],
                     }
                     for item in items
                 ]

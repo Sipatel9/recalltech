@@ -420,9 +420,9 @@ export default function RecordSale({ devices = [], onSaved, recordType = 'test' 
           </aside>
         </div>
       </form>
-      {recordType === 'test' && <DemoInvoiceHistory />}
+      {recordType === 'test' && <DemoInvoiceHistory onSalesChanged={onSaved} />}
       {recordType === 'real' && (
-  <RealSalesHistory refreshToken={lastRecordedSaleId} />
+  <RealSalesHistory refreshToken={lastRecordedSaleId} onSalesChanged={onSaved} />
 )}
     </section>
   )

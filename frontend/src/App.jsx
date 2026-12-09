@@ -24,8 +24,14 @@ import './RecallTechMode.css'
 
 function App() {
   const [activePage, setActivePage] = useState('dashboard')
-  // Development starts in Demo mode. Real mode is read-only until write APIs are protected.
-  const [mode, setMode] = useState('test')
+  // Opens in Real Business (the uncle's records); remembers the last mode used on this device.
+  const [mode, setMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('recalltech-mode') === 'test' ? 'test' : 'real'
+    } catch {
+      return 'real'
+    }
+  })
 
   const [devices, setDevices] = useState([])
   const [selectedDevice, setSelectedDevice] = useState(null)
@@ -33,6 +39,8 @@ function App() {
   const [detailsError, setDetailsError] = useState('')
 
   const [refreshKey, setRefreshKey] = useState(0)
+  const [historyToken, setHistoryToken] = useState(0)
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -106,6 +114,7 @@ function changePage(page) {
   function switchMode(nextMode) {
     if (nextMode === mode) return
     setMode(nextMode)
+    try { window.localStorage.setItem('recalltech-mode', nextMode) } catch { /* private browsing */ }
     setActivePage('dashboard')
     setDevices([])
     setSelectedDevice(null)
@@ -221,9 +230,9 @@ function changePage(page) {
 
       <main className="main">
         <div className={`rt-mode-notice ${mode === 'real' ? 'rt-mode-notice--real' : ''}`} role="status">
-          <strong>{mode === 'real' ? 'REAL BUSINESS · PREVIEW' : 'DEMONSTRATION DATA'}</strong>
+          <strong>{mode === 'real' ? 'REAL BUSINESS' : 'DEMONSTRATION DATA'}</strong>
           <span>{mode === 'real'
-          ? 'Real business preview. Some actions may be restricted until backend safeguards are complete.'
+          ? 'Your real stock, sales and invoices.'
           : "These devices and sales are test records, not your uncle's physical stock or earnings."}
            </span>
 
@@ -254,6 +263,9 @@ function changePage(page) {
         {/* INVENTORY PAGE */}
         {activePage === 'inventory' && (
           <>
+            {notice && (
+              <p className="rt2-ok" role="status" onClick={() => setNotice('')}>{notice}</p>
+            )}
             <Inventory
               devices={devices}
               loading={loading}
@@ -279,7 +291,19 @@ function changePage(page) {
                 details={selectedDevice}
                 onClose={() => setSelectedDevice(null)}
                 onMoved={refreshInventory}
+                onUpdated={() => {
+                  // Reload the list and this device so the new values and history show.
+                  const id = selectedDevice.device.device_id
+                  setRefreshKey(value => value + 1)
+                  setHistoryToken(value => value + 1)
+                  viewDevice(id)
+                }}
+                onDeleted={message => {
+                  setNotice(message || 'Device deleted.')
+                  refreshInventory()
+                }}
                 recordType={mode}
+                historyToken={historyToken}
               />
             )}
           </>

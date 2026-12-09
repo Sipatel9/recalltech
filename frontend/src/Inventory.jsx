@@ -19,6 +19,17 @@ function deviceTitle(device) {
   return [device.brand, device.model].filter(Boolean).join(' ') || `Device #${device.device_id}`
 }
 
+// Last few characters of the IMEI or serial, to tell identical phones apart.
+function identifierTail(device) {
+  const serial = String(device.serial_number || '').replace(/\s+/g, '')
+  const imei = String(device.imei || '').replace(/\s+/g, '')
+  if (serial) return `S/N …${serial.slice(-5).toUpperCase()}`
+  if (imei) return `IMEI …${imei.slice(-5)}`
+  return ''
+}
+
+const compact = value => String(value ?? '').toLocaleLowerCase().replace(/[\s\-_.]+/g, '')
+
 function statusLabel(status) {
   return STATUS_LABELS[status] || (status || 'Unknown').replaceAll('_', ' ')
 }
@@ -97,6 +108,12 @@ const categoryOptions = useMemo(() => {
 
       if (!query) return true
 
+      // IMEI / serial: match ignoring spaces, so a scanned or typed number is found.
+      const compactQuery = compact(query)
+      if (compactQuery.length >= 4 && [device.imei, device.serial_number].some(
+        value => value && compact(value).includes(compactQuery)
+      )) return true
+
       const searchable = [
         device.device_id,
         device.brand,
@@ -105,10 +122,14 @@ const categoryOptions = useMemo(() => {
         device.colour,
         device.storage_capacity,
         device.storage_name,
+        device.imei,
+        device.serial_number,
         statusLabel(device.status)
       ].filter(value => value != null).join(' ').toLocaleLowerCase()
 
-      return searchable.includes(query)
+      // Every word must match somewhere: "iphone 14 black" or "s24 shelf a".
+      return query.split(/\s+/).every(word => searchable.includes(word) ||
+        compact(searchable).includes(compact(word)))
     })
 
     return found.sort((a, b) => {
@@ -154,7 +175,7 @@ const categoryOptions = useMemo(() => {
             type="search"
             value={search}
             onChange={event => setSearch(event.target.value)}
-            placeholder="Search model, colour, location or device ID…"
+            placeholder="Search model, IMEI, serial, colour or location…"
           />
         </div>
         <div className="rti-filters">
@@ -239,6 +260,9 @@ const categoryOptions = useMemo(() => {
                   <p className="rti-card-variant">
                     {[device.storage_capacity, device.colour].filter(Boolean).join(' · ') || 'Details not recorded'}
                   </p>
+                  {identifierTail(device) && (
+                    <p className="rti-card-variant rti-card-identifier">{identifierTail(device)}</p>
+                  )}
                   <div className="rti-card-footer">
                     <span className="rti-card-location">⌖ {device.storage_name || 'Location not assigned'}</span>
                     <span className="rti-card-arrow" aria-hidden="true">↗</span>
@@ -263,7 +287,7 @@ const categoryOptions = useMemo(() => {
                     <td>
                       <div className="rti-table-device">
                         <DevicePhoto deviceId={device.device_id} size="small" />
-                        <span><strong>{deviceTitle(device)}</strong><small>{device.storage_capacity || 'Storage not recorded'}</small></span>
+                        <span><strong>{deviceTitle(device)}</strong><small>{[device.storage_capacity || 'Storage not recorded', identifierTail(device)].filter(Boolean).join(' · ')}</small></span>
                       </div>
                     </td>
                     <td>#{device.device_id}</td>

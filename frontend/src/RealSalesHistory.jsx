@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import './DemoInvoiceHistory.css'
+import SaleActions from './SaleActions'
 
 
 const money = value =>
@@ -22,7 +23,7 @@ function dateLabel(value) {
       }).format(date)
 }
 
-export default function RealSalesHistory({ refreshToken }) {
+export default function RealSalesHistory({ refreshToken, onSalesChanged }) {
   const [sales, setSales] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -30,6 +31,7 @@ export default function RealSalesHistory({ refreshToken }) {
   const [downloadingId, setDownloadingId] = useState(null)
   const [issuingId, setIssuingId] = useState(null)
   const [invoiceError, setInvoiceError] = useState('')
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -217,6 +219,10 @@ async function downloadInvoice(sale) {
      </p>
     )}
 
+    {notice && (
+      <p className="rt2-ok" role="status">{notice}</p>
+    )}
+
 
       {loading && (
         <p className="rsih-state">
@@ -350,6 +356,15 @@ async function downloadInvoice(sale) {
              : 'Issue Invoice'}
              </button>
       )}
+              <SaleActions
+                sale={sale}
+                recordType="real"
+                onChanged={message => {
+                  setNotice(message)
+                  setReload(value => value + 1)
+                  onSalesChanged?.()
+                }}
+              />
        </article>
           ))}
         </div>

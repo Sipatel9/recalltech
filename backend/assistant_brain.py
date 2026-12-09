@@ -881,7 +881,11 @@ class Answerer:
         label = " ".join(common) or "matching devices"
         if len(devices) > 1 and len({_device_name(d) for d in devices}) > 1:
             label += " devices" if len(common) < 2 else ""
-        return f"{label}: {in_stock} in stock and {sold} sold."
+        reserved = sum(1 for d in devices if d.get("status") == "reserved")
+        text = f"{label}: {in_stock} available to sell"
+        if reserved:
+            text += f", {reserved} reserved"
+        return text + f" and {sold} sold."
 
     # --- invoices -----------------------------------------------------
     def _invoice_payload(self, sale_id):
@@ -918,7 +922,12 @@ class Answerer:
                 }
             if s.get("invoice_status") and s.get("invoice_status") != "issued":
                 return self.say(f"The invoice for {what} has been voided, so it can't be downloaded.")
-        # Not issued yet: ask first.
+        # Not issued yet: say what blocks it before offering.
+        import os
+        if not os.getenv("INVOICE_SELLER_NAME", "").strip() or not os.getenv("INVOICE_SELLER_ADDRESS", "").strip():
+            return self.say(f"{what[0].upper() + what[1:]} has no invoice yet, and invoices can't be issued until your business "
+                            "name and address are set up. Add INVOICE_SELLER_NAME and INVOICE_SELLER_ADDRESS in Render "
+                            "(Environment), then ask me again.")
         if not s.get("has_address", True):
             return self.say(f"{what[0].upper() + what[1:]} has no invoice yet, and it can't be issued because "
                             f"{_customer_label(s)} has no billing address saved. Add the buyer's address in Real Sales History, then ask me again.")
@@ -1034,7 +1043,9 @@ class Answerer:
         m = re.search(r"\b(?:last|latest|recent)\s+(\d{1,2})\b", q)
         if m:
             n = int(m.group(1))
-        elif re.search(r"\b(?:last|latest|most recent|newest) (?:sale|sold|customer|buyer|transaction)\b|\bwho (?:was|is) my last\b|^(?:my )?last one$", q) and not window:
+        elif (re.search(r"\b(?:last|latest|most recent|newest) (?:sale|sold|customer|buyer|transaction|thing|item|one|phone|device)\b|\bwho (?:was|is) my last\b|^(?:my )?last one$"
+                        r"|\b(?:sell|sold) last\b|\blast (?:thing|item|one|phone|device)? ?(?:i|we) (?:sold|sell)\b|\b(?:sold|sell) most recently\b|\bmost recent(?:ly)? (?:sold|sale)\b", q)
+              and not window):
             n = 1
         if n:
             rows = rows[:max(n, 1)]
@@ -1044,10 +1055,17 @@ class Answerer:
             return f"No sales {label}." if label else "No sales are recorded yet."
         if n == 1:
             s = rows[0]
-            d = self.b.by_id.get(s["device_id"], {})
+            items = [x for x in self.b.sales if x["sale_id"] == s["sale_id"]]
             self.resolved = f"sale {s['sale_id']}"
-            return (f"Your last sale: {_device_name(d, True)} to {_customer_label(s)} on {_date_text(s.get('sold_at'))} "
-                    f"for {_gbp(s.get('sale_price'))}" + (f" via {_channel(s)}" if _channel(s) else "") + f" (sale #{s['sale_id']}).")
+            total = _money(s.get("total_amount")) or sum((_money(x.get("sale_price")) or Decimal("0")) for x in items)
+            via = f" via {_channel(s)}" if _channel(s) else ""
+            if len(items) == 1:
+                d = self.b.by_id.get(s["device_id"], {})
+                return (f"Your last sale: {_device_name(d, True)} to {_customer_label(s)} on {_date_text(s.get('sold_at'))} "
+                        f"for {_gbp(s.get('sale_price'))}{via} (sale #{s['sale_id']}).")
+            lines = [f"{_device_name(self.b.by_id.get(x['device_id'], {}), True)} (device {x['device_id']}) for {_gbp(x.get('sale_price'))}" for x in items]
+            return (f"Your last sale (sale #{s['sale_id']}) was {len(items)} devices to {_customer_label(s)} on "
+                    f"{_date_text(s.get('sold_at'))} for {_gbp(total)} in total{via}: " + _list(lines, 10) + ".")
         total = sum((_money(s.get("sale_price")) or Decimal("0")) for s in rows)
         profit, unknown = Decimal("0"), 0
         for s in rows:
@@ -1529,6 +1547,28 @@ def business_answer(brain, u, q, q_raw, record_type):
             if re.search(r"\bhow many\b", q):
                 return f"{len(here)} device{'s' if len(here) != 1 else ''} in {name}: " + _list((_device_name(d, True) for d in here), 10) + "."
             return f"In {name} you have {len(here)} device{'s' if len(here) != 1 else ''}: " + _list((_stock_line(dict(d, storage_name=None)) for d in here), 10) + "."
+
+    # Stock count: "how many phones are left", "how many in stock"
+    if re.search(r"\bhow many\b", q) and re.search(r"\b(left|available|remaining|in stock|got|have|spare|to sell|for sale)\b", q) \
+            and not re.search(r"\b(sold|sell|sales|customer|customers|buyer|bought|invoice|time|times)\b", q) and not window:
+        pool = [d for d in b.devices if (not u.category or str(d.get("category") or "").lower() == u.category)]
+        if u.devices:
+            ids = {d["device_id"] for d in u.devices}
+            pool = [d for d in pool if d["device_id"] in ids]
+        avail = [d for d in pool if d.get("status") == "in_stock"]
+        reserved = [d for d in pool if d.get("status") == "reserved"]
+        what = {"phone": "phone", "tablet": "tablet", "laptop": "laptop"}.get(u.category, "device")
+        names = {_device_name(d) for d in pool}
+        if u.devices and len(names) == 1:
+            text = f"You have {len(avail)} {next(iter(names))} available to sell"
+        else:
+            text = f"You have {len(avail)} {what}{'s' if len(avail) != 1 else ''} available to sell"
+        if avail and len(avail) <= 8:
+            text += ": " + _list((_stock_line(d) for d in avail), 8)
+        text += "."
+        if reserved:
+            text += f" Plus {len(reserved)} reserved: " + _list((f"{_device_name(d, True)} (device {d['device_id']})" for d in reserved)) + "."
+        return text
 
     # Money for a period: "how much money today", "this weeks takings"
     if window and not u.devices and not (u.customer and u.customer != "?") and not RANKING.search(q) \

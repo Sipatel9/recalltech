@@ -119,6 +119,7 @@ def list_real_sales():
                 "shop_name": row["shop_name"],
                 "billing_address": row["billing_address"],
                 "device_count": row["device_count"],
+                "device_names": row["device_names"],
                 "invoice_number": row["invoice_number"],
                 "invoice_status": row["invoice_status"],
                  "invoice_issued_at": (
