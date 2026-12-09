@@ -1,6 +1,7 @@
 import DevicePhoto from './DevicePhoto'
 import MoveDevice from './MoveDevice'
 import MovementHistory from './MovementHistory'
+import DeviceEditor from './DeviceEditor'
 import './RecallTechDeviceDetails.css'
 
 const displayText = (value, fallback = 'Not recorded') => {
@@ -31,7 +32,7 @@ const saleDate = value => {
     : date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' })
 }
 
-export default function DeviceDetails({ details, onClose, onMoved, recordType = 'test' }) {
+export default function DeviceDetails({ details, onClose, onMoved, onUpdated, onDeleted, recordType = 'test', historyToken = 0 }) {
   const device = details?.device
   if (!device) return null
 
@@ -43,7 +44,12 @@ export default function DeviceDetails({ details, onClose, onMoved, recordType = 
     ['Storage capacity', displayText(device.storage_capacity)],
     ['Condition', prettyText(device.device_condition)],
     ['Status', prettyText(device.status)],
-    ['Storage location', displayText(device.storage_name, 'Not assigned')]
+    ['Storage location', displayText(device.storage_name, 'Not assigned')],
+    ['IMEI', displayText(device.imei)],
+    ['Serial number', displayText(device.serial_number)],
+    ['Purchase price', money(device.purchase_price)],
+    ['Asking price', money(device.asking_price)],
+    ...(device.notes ? [['Notes', String(device.notes)]] : [])
   ]
 
   return (
@@ -111,6 +117,13 @@ export default function DeviceDetails({ details, onClose, onMoved, recordType = 
         </div>
       </section>
 
+      <DeviceEditor
+        device={device}
+        recordType={recordType}
+        onSaved={onUpdated || onMoved}
+        onDeleted={onDeleted}
+      />
+
       <div className="rtd-activity-grid">
         <div className="rtd-card rtd-move-card">
           <MoveDevice device={device} onMoved={onMoved} recordType={recordType} />
@@ -121,7 +134,7 @@ export default function DeviceDetails({ details, onClose, onMoved, recordType = 
           )}
         </div>
         <div className="rtd-card rtd-history-card">
-          <MovementHistory deviceId={device.device_id} recordType={recordType} />
+          <MovementHistory deviceId={device.device_id} recordType={recordType} refreshToken={historyToken} />
         </div>
       </div>
 

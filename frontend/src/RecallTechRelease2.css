@@ -1,0 +1,277 @@
+/* Release 2: edit / cancel / delete, duplicate warnings, advisor panel.
+   Matches the existing navy / blue RecallTech look and works on phones. */
+
+.rt2-card {
+  background: #ffffff;
+  border: 1px solid #dce6f4;
+  border-radius: 18px;
+  padding: 20px 22px;
+  margin: 18px 0;
+  box-shadow: 0 10px 30px rgba(20, 43, 75, 0.06);
+}
+
+.rt2-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rt2-card h3 {
+  margin: 0 0 4px;
+  color: #142b4b;
+  font-size: 18px;
+}
+
+.rt2-muted {
+  color: #667892;
+  font-size: 14px;
+  margin: 2px 0;
+}
+
+.rt2-form {
+  margin-top: 14px;
+}
+
+.rt2-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 14px;
+}
+
+.rt2-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #33476a;
+}
+
+.rt2-grid input,
+.rt2-grid select,
+.rt2-grid textarea {
+  font: inherit;
+  font-weight: 400;
+  font-size: 15px;
+  padding: 10px 12px;
+  border: 1px solid #cbd8ea;
+  border-radius: 10px;
+  background: #fbfdff;
+  color: #142b4b;
+  min-height: 44px; /* easy to tap on a phone */
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rt2-grid textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.rt2-grid input:focus,
+.rt2-grid select:focus,
+.rt2-grid textarea:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+.rt2-wide {
+  grid-column: 1 / -1;
+}
+
+.rt2-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.rt2-btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 42px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid #cbd8ea;
+  background: #ffffff;
+  color: #142b4b;
+  cursor: pointer;
+}
+
+.rt2-btn:hover:not(:disabled) {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.rt2-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rt2-btn--primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.rt2-btn--primary:hover:not(:disabled) {
+  background: #1d4fd0;
+  color: #ffffff;
+}
+
+.rt2-btn--danger {
+  color: #b42318;
+  border-color: #f2c6c2;
+}
+
+.rt2-btn--danger:hover:not(:disabled) {
+  background: #fff3f2;
+  color: #b42318;
+  border-color: #b42318;
+}
+
+.rt2-ok,
+.rt2-error,
+.rt2-warning {
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.rt2-ok {
+  background: #ecfdf3;
+  border: 1px solid #b7ebc9;
+  color: #146c43;
+}
+
+.rt2-error {
+  background: #fff3f2;
+  border: 1px solid #f2c6c2;
+  color: #b42318;
+}
+
+.rt2-warning {
+  background: #fff8e6;
+  border: 1px solid #f3d58b;
+  color: #7a5200;
+}
+
+.rt2-sale-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #dce6f4;
+  width: 100%;
+}
+
+.rt2-history-row .rt2-history-icon {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #eff5ff;
+  color: #2563eb;
+  font-size: 12px;
+}
+
+.rti-card-identifier {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px !important;
+  letter-spacing: 0.02em;
+}
+
+/* Business advisor (dashboard) */
+.rt2-advisor {
+  display: grid;
+  gap: 12px;
+}
+
+.rt2-advisor-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.rt2-advisor-stat {
+  border: 1px solid #e3ebf7;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #f8fbff;
+}
+
+.rt2-advisor-stat span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #667892;
+}
+
+.rt2-advisor-stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  color: #142b4b;
+}
+
+.rt2-advisor-stat small {
+  color: #667892;
+}
+
+.rt2-tips {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rt2-tip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 12px;
+  padding: 11px 13px;
+  line-height: 1.45;
+  font-size: 14px;
+  background: #f4f8ff;
+  border: 1px solid #dbe7fb;
+  color: #183761;
+}
+
+.rt2-tip--warn {
+  background: #fff8e6;
+  border-color: #f3d58b;
+  color: #6b4700;
+}
+
+.rt2-tip--good {
+  background: #ecfdf3;
+  border-color: #b7ebc9;
+  color: #146c43;
+}
+
+.rt2-tip-icon {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+@media (max-width: 560px) {
+  .rt2-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .rt2-actions .rt2-btn {
+    flex: 1 1 auto;
+  }
+}

@@ -1,32 +1,43 @@
-
 import { useEffect, useState } from 'react'
 
-export default function MovementHistory({ deviceId, recordType = 'test' }) {
-  const [movements, setMovements] = useState([])
+// Full device history: added, moved, corrected, reserved, sold, cancelled sales.
+const ICONS = {
+  registered: '＋',
+  moved: '⌖',
+  corrected: '✎',
+  sold: '£',
+  returned: '↩',
+  reserved: '⏸',
+  reservation_cancelled: '▶',
+  listed: '•'
+}
+
+export default function MovementHistory({ deviceId, recordType = 'test', refreshToken = 0 }) {
+  const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
 
-    async function loadMovements() {
+    async function loadHistory() {
       setLoading(true)
       setError('')
 
       try {
         const response = await fetch(
-          `/api/devices/${deviceId}/movements?record_type=${encodeURIComponent(recordType)}`,
+          `/api/devices/${deviceId}/history?record_type=${encodeURIComponent(recordType)}`,
           { signal: controller.signal }
         )
 
         if (!response.ok) {
-          throw new Error('Could not load movement history')
+          throw new Error('Could not load device history')
         }
 
         const data = await response.json()
 
         if (!controller.signal.aborted) {
-          setMovements(data.movements || [])
+          setEvents(data.events || [])
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
@@ -39,16 +50,16 @@ export default function MovementHistory({ deviceId, recordType = 'test' }) {
       }
     }
 
-    loadMovements()
+    loadHistory()
 
     return () => controller.abort()
-  }, [deviceId, recordType])
+  }, [deviceId, recordType, refreshToken])
 
   return (
     <section className="movement-history">
-      <h3>📍 Movement History</h3>
+      <h3>🕘 Device history</h3>
 
-      {loading && <p>Loading movements...</p>}
+      {loading && <p>Loading history...</p>}
 
       {error && (
         <p role="alert" className="error">
@@ -56,28 +67,28 @@ export default function MovementHistory({ deviceId, recordType = 'test' }) {
         </p>
       )}
 
-      {!loading && !error && movements.length === 0 && (
-        <p>No movements recorded for this device.</p>
+      {!loading && !error && events.length === 0 && (
+        <p>No history recorded for this device yet.</p>
       )}
 
-      {!loading && !error && movements.map(move => (
-        <div
-          key={move.event_id}
-          className="sale-history"
-        >
+      {!loading && !error && events.map(event => (
+        <div key={event.event_id} className="sale-history rt2-history-row">
           <p>
-            <strong>{move.description}</strong>
+            <span aria-hidden="true" className="rt2-history-icon">{ICONS[event.event_type] || '•'}</span>{' '}
+            <strong>{event.label}</strong>
+            {event.sale_id ? <span className="rt2-muted"> · Sale #{event.sale_id}</span> : null}
           </p>
-
-          <p>
-            {new Date(move.event_time).toLocaleString(
-              'en-GB',
-              {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: 'Europe/London'
-              }
-            )}
+          {event.description && event.description !== event.label && (
+            <p className="rt2-muted">{event.description}</p>
+          )}
+          <p className="rt2-muted">
+            {event.event_time
+              ? new Date(event.event_time).toLocaleString('en-GB', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: 'Europe/London'
+                })
+              : 'Date not recorded'}
           </p>
         </div>
       ))}

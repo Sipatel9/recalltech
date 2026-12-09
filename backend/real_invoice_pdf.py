@@ -297,6 +297,19 @@ def make_real_invoice_pdf(sale, items, seller, invoice_number):
                 f"<br/><font color='#61748C' size='8'>"
                 f"{safe(details)}</font>"
             )
+        identifiers = " / ".join(
+            f"{label} {value}"
+            for label, value in (
+                ("IMEI", item.get("imei")),
+                ("S/N", item.get("serial_number")),
+            )
+            if value
+        )
+        if identifiers:
+            description += (
+                f"<br/><font color='#61748C' size='8'>"
+                f"{safe(identifiers)}</font>"
+            )
 
         rows.append([
             Paragraph(description, small),

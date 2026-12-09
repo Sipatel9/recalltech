@@ -21,6 +21,8 @@ from auth_api import router as auth_router, limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from invoice_history_api import router as invoice_history_router
+from records_api import router as records_router
+from advisor_api import router as advisor_router
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from auth_api import COOKIE_NAME
@@ -48,6 +50,8 @@ app.add_exception_handler(
 )
 
 app.include_router(sales_router)
+app.include_router(records_router)
+app.include_router(advisor_router)
 app.include_router(invoice_history_router)
 app.include_router(assistant_router)
 app.include_router(siri_router)
@@ -129,6 +133,11 @@ def get_devices(
                         d.storage_capacity,
                         d.device_condition,
                         d.status,
+                        d.imei,
+                        d.serial_number,
+                        d.purchase_price,
+                        d.asking_price,
+                        d.created_at,
                         s.storage_name
                     FROM devices d
                     LEFT JOIN storage_locations s
@@ -285,15 +294,20 @@ def search_devices(q: str, record_type: Literal["test", "real"] = "test"):
                 cursor.execute("""
                     SELECT d.device_id, d.category, d.brand, d.model,
                            d.colour, d.storage_capacity, d.status,
+                           d.imei, d.serial_number,
                            s.storage_name
                     FROM devices d
                     LEFT JOIN storage_locations s ON d.storage_id = s.storage_id
                     WHERE d.record_type = %s
                       AND (d.brand ILIKE %s OR d.model ILIKE %s
-                           OR d.colour ILIKE %s OR s.storage_name ILIKE %s)
+                           OR d.colour ILIKE %s OR s.storage_name ILIKE %s
+                           OR CONCAT_WS(' ', d.brand, d.model) ILIKE %s
+                           OR REPLACE(COALESCE(d.imei, ''), ' ', '') ILIKE %s
+                           OR REPLACE(UPPER(COALESCE(d.serial_number, '')), ' ', '') ILIKE %s)
                     ORDER BY d.device_id
                     LIMIT 50
-                """, (record_type, *([f"%{q.strip()}%"] * 4)))
+                """, (record_type, *([f"%{q.strip()}%"] * 5),
+                      f"%{q.replace(' ', '')}%", f"%{q.replace(' ', '').upper()}%"))
                 results = cursor.fetchall()
         return {"search_query": q, "total_results": len(results), "devices": results}
     except psycopg.Error:
@@ -309,7 +323,8 @@ def get_device_details(device_id: int, record_type: Literal["test", "real"] = "t
                     SELECT d.device_id, d.category, d.brand, d.model,
                            d.colour, d.storage_capacity, d.device_condition,
                            d.purchase_price, d.asking_price, d.status,
-                           s.storage_name
+                           d.imei, d.serial_number, d.notes, d.storage_id,
+                           d.created_at, s.storage_name
                     FROM devices d
                     LEFT JOIN storage_locations s ON d.storage_id = s.storage_id
                     WHERE d.device_id = %s AND d.record_type = %s
@@ -319,7 +334,8 @@ def get_device_details(device_id: int, record_type: Literal["test", "real"] = "t
                     raise HTTPException(status_code=404, detail="Device not found")
                 cursor.execute("""
                     SELECT sa.sale_id, sa.sale_channel, sa.sale_status,
-                           sa.sold_at, si.sale_price, c.customer_name, c.shop_name
+                           sa.sold_at, si.sale_price, c.customer_name, c.shop_name,
+                           sa.notes AS sale_notes
                     FROM sale_items si
                     JOIN sales sa ON si.sale_id = sa.sale_id
                     LEFT JOIN customers c ON sa.customer_id = c.customer_id

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './DemoInvoiceHistory.css'
+import SaleActions from './SaleActions'
 
 const money = value => new Intl.NumberFormat('en-GB', {
   style: 'currency', currency: 'GBP'
@@ -13,7 +14,7 @@ function dateLabel(value) {
     : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
-export default function DemoInvoiceHistory() {
+export default function DemoInvoiceHistory({ onSalesChanged }) {
   const [sales, setSales] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -89,6 +90,7 @@ export default function DemoInvoiceHistory() {
                   setConfirmedId(null)
                 }}>Review invoice</button>
               </div>
+              <SaleActions sale={sale} recordType="test" onChanged={() => { setReload(x => x + 1); onSalesChanged?.() }} />
             </article>
           ))}
         </div>
