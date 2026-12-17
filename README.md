@@ -1,5 +1,7 @@
 # RecallTech — Smart Electronics Inventory
 
+[![Tests](https://github.com/Sipatel9/recalltech/actions/workflows/tests.yml/badge.svg)](https://github.com/Sipatel9/recalltech/actions/workflows/tests.yml)
+
 RecallTech is a full-stack inventory, sales and invoicing app for a small electronics resale business. I built it for a family member who buys and sells phones, tablets and laptops to shopkeepers and individual customers, and who kept everything in a paper notebook.
 
 It replaces the notebook with one place to record stock, find any device in seconds, record sales, issue invoices, and ask questions about the business in plain English — including by voice through Siri.
@@ -74,6 +76,31 @@ Siri Shortcut ──► /siri/voice (API key) ───────┘        �
 ```
 
 The assistant is a rule-based language layer in Python (`backend/assistant_brain.py`): it normalises the question (spelling repair against the business's own device and customer vocabulary), works out the subject (device, customer, sale, period) and the intent, keeps conversation context for follow-ups, and answers with SQL-backed figures.
+
+## Testing
+
+Every change is checked automatically by **GitHub Actions** ([see the runs](https://github.com/Sipatel9/recalltech/actions/workflows/tests.yml)):
+
+- **50 backend tests** (`backend/tests/`, pytest) run against a real **PostgreSQL 16** database with the same tables and rules as production, rebuilt with fictional data before every test
+- A full **production build** of the React frontend
+
+What the tests cover:
+
+| Area | Examples of what is checked |
+|---|---|
+| Sales & invoices | A bulk sale of one of two identical phones plus a tablet sells only the chosen devices; the invoice lists every item, its serial number and the correct total; an invoice can't be issued twice or without a billing address |
+| Fixing mistakes | Edits are saved and written to the device history; duplicate IMEI/serial numbers (even with spaces) are blocked; a sold device can't be deleted; cancelling a sale returns stock and voids the invoice |
+| Assistant | 15 everyday questions including typos ("wher is samsng galaxy s 24"); follow-ups ("how much did I pay for **it**"); "what did I sell last"; an invoice is only issued after the user says "yes"; Siri can never issue one |
+| Data separation | Real Business and Demo records never mix in answers, edits or the advisor |
+| Business advisor | Today's figures, dead stock, prices below cost, reserved stock |
+
+The tests refuse to run unless the database name contains `test`, so they can never touch real business data.
+
+```bash
+cd backend
+pip install -r requirements-cloud.txt -r requirements-dev.txt
+PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres PGDATABASE=recalltech_test pytest -v
+```
 
 ## Running locally
 

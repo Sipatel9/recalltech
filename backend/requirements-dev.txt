@@ -1,0 +1,2 @@
+# Packages only needed to run the automated tests
+pytest==9.1.1
