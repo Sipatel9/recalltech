@@ -16,3 +16,9 @@ RecallTech_*
 **/*.backup*
 **/*.before*
 **/*.zip
+
+# Automated tests are not needed inside the running app
+backend/tests
+backend/requirements-dev.txt
+backend/pytest.ini
+.github
